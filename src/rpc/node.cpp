@@ -18,6 +18,7 @@
 #include <kernel/cs_main.h>
 #include <logging.h>
 #include <node/context.h>
+#include <primitives/bc3hash.h>
 #include <rpc/server.h>
 #include <rpc/server_util.h>
 #include <rpc/util.h>
@@ -35,6 +36,43 @@
 #include <string_view>
 
 using node::NodeContext;
+
+static RPCHelpMan getbc3hashinfo()
+{
+    return RPCHelpMan{
+        "getbc3hashinfo",
+        "Return process-local BC3 hashing counters and memory budgets. These diagnostics never affect consensus.\n",
+        {},
+        RPCResult{RPCResult::Type::OBJ, "", "", {
+            {RPCResult::Type::BOOL, "initialized", "Whether the arithmetic tables are initialized"},
+            {RPCResult::Type::STR, "mode", "compact or fast"},
+            {RPCResult::Type::NUM, "cache_bytes", "Accounted cache allocation; zero disables entries (fixed control state remains)"},
+            {RPCResult::Type::NUM, "cache_entries", "Maximum stored exact headers"},
+            {RPCResult::Type::NUM, "table_bytes", "Shared arithmetic table allocation"},
+            {RPCResult::Type::NUM, "hits", "Shared cache hits"},
+            {RPCResult::Type::NUM, "misses", "Shared cache misses"},
+            {RPCResult::Type::NUM, "evictions", "Completed entries replaced"},
+            {RPCResult::Type::NUM, "computations", "Actual uncached BC3Hash evaluations"},
+            {RPCResult::Type::NUM, "waits", "Waits for an identical in-flight evaluation"},
+        }},
+        RPCExamples{HelpExampleCli("getbc3hashinfo", "")},
+        [&](const RPCHelpMan&, const JSONRPCRequest&) -> UniValue {
+            const auto stats = bc3header::GetStats();
+            UniValue result{UniValue::VOBJ};
+            result.pushKV("initialized", stats.initialized);
+            result.pushKV("mode", stats.window_bits == 16 ? "fast" : "compact");
+            result.pushKV("cache_bytes", uint64_t{stats.cache_bytes});
+            result.pushKV("cache_entries", uint64_t{stats.entries});
+            result.pushKV("table_bytes", uint64_t{stats.table_bytes});
+            result.pushKV("hits", stats.hits);
+            result.pushKV("misses", stats.misses);
+            result.pushKV("evictions", stats.evictions);
+            result.pushKV("computations", stats.computations);
+            result.pushKV("waits", stats.waits);
+            return result;
+        },
+    };
+}
 
 static RPCHelpMan setmocktime()
 {
@@ -281,7 +319,7 @@ static RPCHelpMan echo(const std::string& name)
         "Simply echo back the input arguments. This command is for testing.\n"
                 "\nIt will return an internal bug report when arg9='trigger_internal_bug' is passed.\n"
                 "\nThe difference between echo and echojson is that echojson has argument conversion enabled in the client-side table in "
-                "bitcoin-cli and the GUI. There is no server-side difference.",
+                "bitcoinIII-cli and the GUI. There is no server-side difference.",
         {
             {"arg0", RPCArg::Type::STR, RPCArg::Optional::OMITTED, "", RPCArgOptions{.skip_type_check = true}},
             {"arg1", RPCArg::Type::STR, RPCArg::Optional::OMITTED, "", RPCArgOptions{.skip_type_check = true}},
@@ -332,7 +370,7 @@ static RPCHelpMan echoipc()
                 // and spawn bitcoin-echo below instead of bitcoin-node. But
                 // using bitcoin-node avoids the need to build and install a
                 // new executable just for this one test.
-                auto init = ipc->spawnProcess("bitcoin-node");
+                auto init = ipc->spawnProcess("bitcoinIII-node");
                 echo = init->makeEcho();
                 ipc->addCleanup(*echo, [init = init.release()] { delete init; });
             } else {
@@ -414,6 +452,7 @@ static RPCHelpMan getindexinfo()
 void RegisterNodeRPCCommands(CRPCTable& t)
 {
     static const CRPCCommand commands[]{
+        {"control", &getbc3hashinfo},
         {"control", &getmemoryinfo},
         {"control", &logging},
         {"util", &getindexinfo},

@@ -96,6 +96,15 @@ EXTENDED_SCRIPTS = [
 TOOL_BENCH_SANITY_CHECK = "tool_bench_sanity_check.py"
 
 BASE_SCRIPTS = [
+    "feature_bc3_fork.py",
+    "feature_bc3_dos.py",
+    "feature_bc3_dos.py --test_methods=test_admission_ordering",
+    "feature_bc3_dos.py --test_methods=test_compact_roundtrip",
+    "feature_bc3_dos.py --test_methods=test_presync_rollover",
+    "feature_bc3_retarget.py",
+    "feature_bc3_services.py",
+    "feature_bc3_compat.py",
+    "feature_bc3_upgrade.py",
     # Special scripts that are "expanded" later
     TOOL_BENCH_SANITY_CHECK,
     # Scripts that are run by default.

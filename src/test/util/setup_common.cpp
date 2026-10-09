@@ -15,6 +15,7 @@
 #include <init.h>
 #include <init/common.h>
 #include <interfaces/chain.h>
+#include <kernel/coinstats.h>
 #include <kernel/mempool_entry.h>
 #include <logging.h>
 #include <net.h>
@@ -127,6 +128,7 @@ BasicTestingSetup::BasicTestingSetup(const ChainType chainType, TestOpts opts)
     m_node.shutdown_signal = &m_interrupt;
     m_node.shutdown_request = [this]{ return m_interrupt(); };
     m_node.args = &gArgs;
+    if (chainType == ChainType::REGTEST) opts.extra_args.push_back("-testactivationheight=easymining@1");
     std::vector<const char*> arguments = Cat(
         {
             "dummy",
@@ -239,9 +241,9 @@ BasicTestingSetup::~BasicTestingSetup()
 }
 
 ChainTestingSetup::ChainTestingSetup(const ChainType chainType, TestOpts opts)
-    : BasicTestingSetup(chainType, opts)
+    : BasicTestingSetup(chainType, opts), m_chainparams(Params())
 {
-    const CChainParams& chainparams = Params();
+    const CChainParams& chainparams = m_chainparams;
 
     // A task runner is required to prevent ActivateBestChain
     // from blocking due to queue overrun.
@@ -274,6 +276,7 @@ ChainTestingSetup::ChainTestingSetup(const ChainType chainType, TestOpts opts)
             .chainparams = chainparams,
             .datadir = m_args.GetDataDirNet(),
             .check_block_index = 1,
+            .checkpoints_enabled = m_node.args->GetBoolArg("-checkpoints", DEFAULT_CHECKPOINTS_ENABLED),
             .notifications = *m_node.notifications,
             .signals = m_node.validation_signals.get(),
             // Use no worker threads while fuzzing to avoid non-determinism
@@ -379,7 +382,7 @@ TestChain100Setup::TestChain100Setup(
     TestOpts opts)
     : TestingSetup{ChainType::REGTEST, opts}
 {
-    SetMockTime(1598887952);
+    SetMockTime(Params().GenesisBlock().GetBlockTime() + 10'000);
     constexpr std::array<unsigned char, 32> vchKey = {
         {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}};
     coinbaseKey.Set(vchKey.begin(), vchKey.end(), true);
@@ -389,9 +392,7 @@ TestChain100Setup::TestChain100Setup(
 
     {
         LOCK(::cs_main);
-        assert(
-            m_node.chainman->ActiveChain().Tip()->GetBlockHash().ToString() ==
-            "0c8c5f79505775a0f6aed6aca2350718ceb9c6f2c878667864d5c7a6d8ffa2a6");
+        assert(m_node.chainman->ActiveChain().Height() == COINBASE_MATURITY);
     }
 }
 
@@ -404,6 +405,21 @@ void TestChain100Setup::mineBlocks(int num_blocks)
         SetMockTime(GetTime() + 1);
         m_coinbase_txns.push_back(b.vtx[0]);
     }
+}
+
+void TestChain100Setup::CreateAssumeutxoFixture()
+{
+    LOCK(cs_main);
+    auto& chainman = *Assert(m_node.chainman);
+    auto& chainstate = chainman.ActiveChainstate();
+    chainstate.ForceFlushStateToDisk();
+    const auto stats = kernel::ComputeUTXOStats(kernel::CoinStatsHashType::HASH_SERIALIZED,
+                                              &chainstate.CoinsDB(), chainman.m_blockman);
+    Assert(stats);
+    const auto* tip = chainman.ActiveTip();
+    m_chainparams.AddAssumeutxoData({tip->nHeight, AssumeutxoHash{stats->hashSerialized},
+                                    tip->m_chain_tx_count, tip->GetBlockHash()});
+    Assert(Params().GetAvailableSnapshotHeights().empty());
 }
 
 CBlock TestChain100Setup::CreateBlock(

@@ -12,6 +12,7 @@ from test_framework.p2p import (
 
 from test_framework.messages import (
     msg_headers,
+    uint256_from_compact,
 )
 
 from test_framework.blocktools import (
@@ -33,7 +34,19 @@ class RejectLowDifficultyHeadersTest(BitcoinTestFramework):
         self.setup_clean_chain = True
         self.num_nodes = 4
         # Node0 has no required chainwork; node1 requires 15 blocks on top of the genesis block; node2 requires 2047
-        self.extra_args = [["-minimumchainwork=0x0", "-checkblockindex=0"], ["-minimumchainwork=0x1f", "-checkblockindex=0"], ["-minimumchainwork=0x1000", "-checkblockindex=0"], ["-minimumchainwork=0x1000", "-checkblockindex=0", "-whitelist=noban@127.0.0.1"]]
+        # BitcoinIII's inherited genesis contributes difficulty-one work.
+        # Keep this generic sync fixture in the SHA256d era; dedicated BC3
+        # tests exercise both selectors and expensive presync/redownload.
+        genesis_work = (1 << 256) // (uint256_from_compact(0x1d00ffff) + 1)
+        required1 = genesis_work + 2 * NODE1_BLOCKS_REQUIRED - 1
+        required2 = genesis_work + 2 * NODE2_BLOCKS_REQUIRED
+        common = ["-checkblockindex=0", "-testactivationheight=sha3@14400", "-testactivationheight=bc3@28800"]
+        self.extra_args = [
+            common + ["-minimumchainwork=0"],
+            common + [f"-minimumchainwork={required1:x}"],
+            common + [f"-minimumchainwork={required2:x}"],
+            common + [f"-minimumchainwork={required2:x}", "-whitelist=noban@127.0.0.1"],
+        ]
 
     def setup_network(self):
         self.setup_nodes()
@@ -83,7 +96,7 @@ class RejectLowDifficultyHeadersTest(BitcoinTestFramework):
             assert len(chaintips) == 1
             assert {
                 'height': 0,
-                'hash': '0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206',
+                'hash': self.nodes[0].getblockhash(0),
                 'branchlen': 0,
                 'status': 'active',
             } in chaintips
@@ -98,7 +111,7 @@ class RejectLowDifficultyHeadersTest(BitcoinTestFramework):
 
         assert {
             'height': 0,
-            'hash': '0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206',
+            'hash': self.nodes[0].getblockhash(0),
             'branchlen': 0,
             'status': 'active',
         } in self.nodes[2].getchaintips()

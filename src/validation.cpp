@@ -2332,6 +2332,10 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
         return false;
     }
 
+    if (!Consensus::ValidPoWVersion(block.nVersion, pindex->nHeight, params.GetConsensus())) {
+        return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-version-bits", "incorrect proof-of-work version bits");
+    }
+
     // verify that the view's current state corresponds to the previous block
     uint256 hashPrevBlock = pindex->pprev == nullptr ? uint256() : pindex->pprev->GetBlockHash();
     assert(hashPrevBlock == view.GetBestBlock());
@@ -3876,7 +3880,8 @@ void ChainstateManager::ReceivedBlockTransactions(const CBlock& block, CBlockInd
 static bool CheckBlockHeader(const CBlockHeader& block, BlockValidationState& state, const Consensus::Params& consensusParams, bool fCheckPOW = true)
 {
     // Check proof of work matches claimed amount
-    if (fCheckPOW && !CheckProofOfWork(block.GetHash(), block.nBits, consensusParams))
+    if (fCheckPOW && (!DeriveTarget(block.nBits, consensusParams.powLimit) ||
+                      !CheckProofOfWork(block.GetHash(), block.nBits, consensusParams)))
         return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "high-hash", "proof of work failed");
 
     return true;
@@ -4068,8 +4073,10 @@ void ChainstateManager::GenerateCoinbaseCommitment(CBlock& block, const CBlockIn
 
 bool HasValidProofOfWork(std::span<const CBlockHeader> headers, const Consensus::Params& consensusParams)
 {
-    return std::ranges::all_of(headers,
-                               [&](const auto& header) { return CheckProofOfWork(header.GetHash(), header.nBits, consensusParams); });
+    return std::ranges::all_of(headers, [&](const auto& header) {
+        return DeriveTarget(header.nBits, consensusParams.powLimit) &&
+               CheckProofOfWork(header.GetHash(), header.nBits, consensusParams);
+    });
 }
 
 bool IsBlockMutated(const CBlock& block, bool check_witness_root)
@@ -4131,10 +4138,24 @@ static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidatio
     assert(pindexPrev != nullptr);
     const int nHeight = pindexPrev->nHeight + 1;
 
-    // Check proof of work
     const Consensus::Params& consensusParams = chainman.GetConsensus();
+    if (!Consensus::ValidPoWVersion(block.nVersion, nHeight, consensusParams)) {
+        return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "bad-version-bits", "incorrect proof-of-work version bits");
+    }
+
+    // Check proof of work
     if (block.nBits != GetNextWorkRequired(pindexPrev, &block, consensusParams))
         return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "bad-diffbits", "incorrect proof of work");
+
+    // Preserve the historical checkpoint policy: once a checkpoint header is
+    // known, do not grow new branches below it. Known headers are accepted by
+    // the duplicate lookup before reaching this context-dependent check.
+    if (chainman.m_options.checkpoints_enabled) {
+        const auto* checkpoint = blockman.GetLastCheckpoint(chainman.GetParams().Checkpoints());
+        if (checkpoint && nHeight < checkpoint->nHeight) {
+            return state.Invalid(BlockValidationResult::BLOCK_CHECKPOINT, "bad-fork-prior-to-checkpoint");
+        }
+    }
 
     // Check timestamp against prev
     if (block.GetBlockTime() <= pindexPrev->GetMedianTimePast())
@@ -4231,9 +4252,36 @@ static bool ContextualCheckBlock(const CBlock& block, BlockValidationState& stat
     return true;
 }
 
+bool ChainstateManager::CheckHeaderBeforeHash(const CBlockHeader& header, BlockValidationState& state) const
+{
+    AssertLockHeld(cs_main);
+    if (!DeriveTarget(header.nBits, GetConsensus().powLimit)) {
+        return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "high-hash", "invalid proof-of-work target");
+    }
+    const auto* parent = m_blockman.LookupBlockIndex(header.hashPrevBlock);
+    if (!parent) return true;
+
+    // Only immutable branch properties belong here. Checkpoints and wall-clock
+    // checks remain in normal validation after the duplicate lookup. All
+    // deployed checkpoints precede BC3Hash activation; the version check below
+    // rejects expensive BC3Hash markers on these historical parents.
+    if (!Consensus::ValidPoWVersion(header.nVersion, parent->nHeight + 1, GetConsensus())) {
+        return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "bad-version-bits", "incorrect proof-of-work version bits");
+    }
+    if (header.nBits != GetNextWorkRequired(parent, &header, GetConsensus())) {
+        return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "bad-diffbits", "incorrect proof of work");
+    }
+    if (header.GetBlockTime() <= parent->GetMedianTimePast()) {
+        return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "time-too-old", "block's timestamp is too early");
+    }
+    return true;
+}
+
 bool ChainstateManager::AcceptBlockHeader(const CBlockHeader& block, BlockValidationState& state, CBlockIndex** ppindex, bool min_pow_checked)
 {
     AssertLockHeld(cs_main);
+
+    if (!CheckHeaderBeforeHash(block, state)) return false;
 
     // Check for duplicate
     uint256 hash = block.GetHash();

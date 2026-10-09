@@ -1,0 +1,632 @@
+[
+  {
+    "bits": 440588980,
+    "elapsed": -1,
+    "expected": 470617783
+  },
+  {
+    "bits": 440588980,
+    "elapsed": 0,
+    "expected": 470617783
+  },
+  {
+    "bits": 440588980,
+    "elapsed": 1,
+    "expected": 470617783
+  },
+  {
+    "bits": 440588980,
+    "elapsed": 302399,
+    "expected": 470617783
+  },
+  {
+    "bits": 440588980,
+    "elapsed": 302400,
+    "expected": 470617783
+  },
+  {
+    "bits": 440588980,
+    "elapsed": 302401,
+    "expected": 470617785
+  },
+  {
+    "bits": 440588980,
+    "elapsed": 604800,
+    "expected": 471473518
+  },
+  {
+    "bits": 440588980,
+    "elapsed": 1209600,
+    "expected": 473184988
+  },
+  {
+    "bits": 440588980,
+    "elapsed": 1209601,
+    "expected": 473184991
+  },
+  {
+    "bits": 440588980,
+    "elapsed": 1221945,
+    "expected": 473219922
+  },
+  {
+    "bits": 440588980,
+    "elapsed": 4838399,
+    "expected": 486592747
+  },
+  {
+    "bits": 440588980,
+    "elapsed": 4838400,
+    "expected": 486592747
+  },
+  {
+    "bits": 440588980,
+    "elapsed": 4838401,
+    "expected": 486592747
+  },
+  {
+    "bits": 440588980,
+    "elapsed": 10886400,
+    "expected": 486592747
+  },
+  {
+    "bits": 453068716,
+    "elapsed": -1,
+    "expected": 473956248
+  },
+  {
+    "bits": 453068716,
+    "elapsed": 0,
+    "expected": 473956248
+  },
+  {
+    "bits": 453068716,
+    "elapsed": 1,
+    "expected": 473956248
+  },
+  {
+    "bits": 453068716,
+    "elapsed": 302399,
+    "expected": 473956248
+  },
+  {
+    "bits": 453068716,
+    "elapsed": 302400,
+    "expected": 473956248
+  },
+  {
+    "bits": 453068716,
+    "elapsed": 302401,
+    "expected": 473956261
+  },
+  {
+    "bits": 453068716,
+    "elapsed": 604800,
+    "expected": 478150448
+  },
+  {
+    "bits": 453068716,
+    "elapsed": 1209600,
+    "expected": 486604798
+  },
+  {
+    "bits": 453068716,
+    "elapsed": 1209601,
+    "expected": 486604798
+  },
+  {
+    "bits": 453068716,
+    "elapsed": 1221945,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068716,
+    "elapsed": 4838399,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068716,
+    "elapsed": 4838400,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068716,
+    "elapsed": 4838401,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068716,
+    "elapsed": 10886400,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068717,
+    "elapsed": -1,
+    "expected": 473956298
+  },
+  {
+    "bits": 453068717,
+    "elapsed": 0,
+    "expected": 473956298
+  },
+  {
+    "bits": 453068717,
+    "elapsed": 1,
+    "expected": 473956298
+  },
+  {
+    "bits": 453068717,
+    "elapsed": 302399,
+    "expected": 473956298
+  },
+  {
+    "bits": 453068717,
+    "elapsed": 302400,
+    "expected": 473956298
+  },
+  {
+    "bits": 453068717,
+    "elapsed": 302401,
+    "expected": 473956311
+  },
+  {
+    "bits": 453068717,
+    "elapsed": 604800,
+    "expected": 478150548
+  },
+  {
+    "bits": 453068717,
+    "elapsed": 1209600,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068717,
+    "elapsed": 1209601,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068717,
+    "elapsed": 1221945,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068717,
+    "elapsed": 4838399,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068717,
+    "elapsed": 4838400,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068717,
+    "elapsed": 4838401,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068717,
+    "elapsed": 10886400,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068718,
+    "elapsed": -1,
+    "expected": 473956348
+  },
+  {
+    "bits": 453068718,
+    "elapsed": 0,
+    "expected": 473956348
+  },
+  {
+    "bits": 453068718,
+    "elapsed": 1,
+    "expected": 473956348
+  },
+  {
+    "bits": 453068718,
+    "elapsed": 302399,
+    "expected": 473956348
+  },
+  {
+    "bits": 453068718,
+    "elapsed": 302400,
+    "expected": 473956348
+  },
+  {
+    "bits": 453068718,
+    "elapsed": 302401,
+    "expected": 473956361
+  },
+  {
+    "bits": 453068718,
+    "elapsed": 604800,
+    "expected": 478150648
+  },
+  {
+    "bits": 453068718,
+    "elapsed": 1209600,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068718,
+    "elapsed": 1209601,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068718,
+    "elapsed": 1221945,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068718,
+    "elapsed": 4838399,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068718,
+    "elapsed": 4838400,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068718,
+    "elapsed": 4838401,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068718,
+    "elapsed": 10886400,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068719,
+    "elapsed": -1,
+    "expected": 473956398
+  },
+  {
+    "bits": 453068719,
+    "elapsed": 0,
+    "expected": 473956398
+  },
+  {
+    "bits": 453068719,
+    "elapsed": 1,
+    "expected": 473956398
+  },
+  {
+    "bits": 453068719,
+    "elapsed": 302399,
+    "expected": 473956398
+  },
+  {
+    "bits": 453068719,
+    "elapsed": 302400,
+    "expected": 473956398
+  },
+  {
+    "bits": 453068719,
+    "elapsed": 302401,
+    "expected": 473956411
+  },
+  {
+    "bits": 453068719,
+    "elapsed": 604800,
+    "expected": 486572032
+  },
+  {
+    "bits": 453068719,
+    "elapsed": 1209600,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068719,
+    "elapsed": 1209601,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068719,
+    "elapsed": 1221945,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068719,
+    "elapsed": 4838399,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068719,
+    "elapsed": 4838400,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068719,
+    "elapsed": 4838401,
+    "expected": 486604799
+  },
+  {
+    "bits": 453068719,
+    "elapsed": 10886400,
+    "expected": 486604799
+  },
+  {
+    "bits": 470955094,
+    "elapsed": -1,
+    "expected": 486604799
+  },
+  {
+    "bits": 470955094,
+    "elapsed": 0,
+    "expected": 486604799
+  },
+  {
+    "bits": 470955094,
+    "elapsed": 1,
+    "expected": 486604799
+  },
+  {
+    "bits": 470955094,
+    "elapsed": 302399,
+    "expected": 486604799
+  },
+  {
+    "bits": 470955094,
+    "elapsed": 302400,
+    "expected": 486604799
+  },
+  {
+    "bits": 470955094,
+    "elapsed": 302401,
+    "expected": 486604799
+  },
+  {
+    "bits": 470955094,
+    "elapsed": 604800,
+    "expected": 486604799
+  },
+  {
+    "bits": 470955094,
+    "elapsed": 1209600,
+    "expected": 486604799
+  },
+  {
+    "bits": 470955094,
+    "elapsed": 1209601,
+    "expected": 486604799
+  },
+  {
+    "bits": 470955094,
+    "elapsed": 1221945,
+    "expected": 486604799
+  },
+  {
+    "bits": 470955094,
+    "elapsed": 4838399,
+    "expected": 486604799
+  },
+  {
+    "bits": 470955094,
+    "elapsed": 4838400,
+    "expected": 486604799
+  },
+  {
+    "bits": 470955094,
+    "elapsed": 4838401,
+    "expected": 486604799
+  },
+  {
+    "bits": 470955094,
+    "elapsed": 10886400,
+    "expected": 486604799
+  },
+  {
+    "bits": 486604799,
+    "elapsed": -1,
+    "expected": 486604799
+  },
+  {
+    "bits": 486604799,
+    "elapsed": 0,
+    "expected": 486604799
+  },
+  {
+    "bits": 486604799,
+    "elapsed": 1,
+    "expected": 486604799
+  },
+  {
+    "bits": 486604799,
+    "elapsed": 302399,
+    "expected": 486604799
+  },
+  {
+    "bits": 486604799,
+    "elapsed": 302400,
+    "expected": 486604799
+  },
+  {
+    "bits": 486604799,
+    "elapsed": 302401,
+    "expected": 486604799
+  },
+  {
+    "bits": 486604799,
+    "elapsed": 604800,
+    "expected": 486604799
+  },
+  {
+    "bits": 486604799,
+    "elapsed": 1209600,
+    "expected": 486604799
+  },
+  {
+    "bits": 486604799,
+    "elapsed": 1209601,
+    "expected": 486604799
+  },
+  {
+    "bits": 486604799,
+    "elapsed": 1221945,
+    "expected": 486604799
+  },
+  {
+    "bits": 486604799,
+    "elapsed": 4838399,
+    "expected": 486604799
+  },
+  {
+    "bits": 486604799,
+    "elapsed": 4838400,
+    "expected": 486604799
+  },
+  {
+    "bits": 486604799,
+    "elapsed": 4838401,
+    "expected": 486604799
+  },
+  {
+    "bits": 486604799,
+    "elapsed": 10886400,
+    "expected": 486604799
+  },
+  {
+    "bits": 50331649,
+    "elapsed": -1,
+    "expected": 16842752
+  },
+  {
+    "bits": 50331649,
+    "elapsed": 0,
+    "expected": 16842752
+  },
+  {
+    "bits": 50331649,
+    "elapsed": 1,
+    "expected": 16842752
+  },
+  {
+    "bits": 50331649,
+    "elapsed": 302399,
+    "expected": 16842752
+  },
+  {
+    "bits": 50331649,
+    "elapsed": 302400,
+    "expected": 16842752
+  },
+  {
+    "bits": 50331649,
+    "elapsed": 302401,
+    "expected": 16842752
+  },
+  {
+    "bits": 50331649,
+    "elapsed": 604800,
+    "expected": 16842752
+  },
+  {
+    "bits": 50331649,
+    "elapsed": 1209600,
+    "expected": 50382848
+  },
+  {
+    "bits": 50331649,
+    "elapsed": 1209601,
+    "expected": 50382848
+  },
+  {
+    "bits": 50331649,
+    "elapsed": 1221945,
+    "expected": 50382848
+  },
+  {
+    "bits": 50331649,
+    "elapsed": 4838399,
+    "expected": 50485248
+  },
+  {
+    "bits": 50331649,
+    "elapsed": 4838400,
+    "expected": 50536448
+  },
+  {
+    "bits": 50331649,
+    "elapsed": 4838401,
+    "expected": 50536448
+  },
+  {
+    "bits": 50331649,
+    "elapsed": 10886400,
+    "expected": 50536448
+  },
+  {
+    "bits": 50331651,
+    "elapsed": -1,
+    "expected": 16842752
+  },
+  {
+    "bits": 50331651,
+    "elapsed": 0,
+    "expected": 16842752
+  },
+  {
+    "bits": 50331651,
+    "elapsed": 1,
+    "expected": 16842752
+  },
+  {
+    "bits": 50331651,
+    "elapsed": 302399,
+    "expected": 16842752
+  },
+  {
+    "bits": 50331651,
+    "elapsed": 302400,
+    "expected": 16842752
+  },
+  {
+    "bits": 50331651,
+    "elapsed": 302401,
+    "expected": 16842752
+  },
+  {
+    "bits": 50331651,
+    "elapsed": 604800,
+    "expected": 50382848
+  },
+  {
+    "bits": 50331651,
+    "elapsed": 1209600,
+    "expected": 50485248
+  },
+  {
+    "bits": 50331651,
+    "elapsed": 1209601,
+    "expected": 50485248
+  },
+  {
+    "bits": 50331651,
+    "elapsed": 1221945,
+    "expected": 50485248
+  },
+  {
+    "bits": 50331651,
+    "elapsed": 4838399,
+    "expected": 50894848
+  },
+  {
+    "bits": 50331651,
+    "elapsed": 4838400,
+    "expected": 50946048
+  },
+  {
+    "bits": 50331651,
+    "elapsed": 4838401,
+    "expected": 50946048
+  },
+  {
+    "bits": 50331651,
+    "elapsed": 10886400,
+    "expected": 50946048
+  }
+]

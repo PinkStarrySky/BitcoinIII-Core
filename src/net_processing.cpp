@@ -42,6 +42,8 @@
 #include <policy/fees/block_policy_estimator.h>
 #include <policy/packages.h>
 #include <policy/policy.h>
+#include <pow.h>
+#include <primitives/bc3hash.h>
 #include <primitives/block.h>
 #include <primitives/transaction.h>
 #include <private_broadcast.h>
@@ -400,6 +402,19 @@ struct Peer {
     /** Time of the last getheaders message to this peer */
     NodeClock::time_point m_last_getheaders_timestamp GUARDED_BY(NetEventsInterface::g_msgproc_mutex){};
 
+    struct PendingHeaders {
+        std::vector<CBlockHeader> headers;
+        bc3header::Memo memo;
+        size_t next{0};
+        uint256 previous;
+
+        explicit PendingHeaders(std::vector<CBlockHeader>&& batch)
+            : headers{std::move(batch)}, memo{headers.size()} {}
+    };
+    /** At most one wire batch per peer. Preserve ordering and socket receive
+     * backpressure while draining it on successive message-handler turns. */
+    std::unique_ptr<PendingHeaders> m_pending_headers GUARDED_BY(NetEventsInterface::g_msgproc_mutex);
+
     /** Protects m_headers_sync **/
     Mutex m_headers_sync_mutex;
     /** Headers-sync state for this peer (eg for initial sync, or syncing large
@@ -656,6 +671,11 @@ private:
                                std::vector<CBlockHeader>&& headers,
                                bool via_compact_block)
         EXCLUSIVE_LOCKS_REQUIRED(!m_peer_mutex, !m_headers_presync_mutex, g_msgproc_mutex);
+    void ContinueHeaders(CNode& node, Peer& peer)
+        EXCLUSIVE_LOCKS_REQUIRED(!m_peer_mutex, !m_headers_presync_mutex, g_msgproc_mutex);
+    void ReportHeadersPresync() EXCLUSIVE_LOCKS_REQUIRED(!m_headers_presync_mutex);
+    bool HeaderBeforeHash(const CBlockHeader& header, Peer& peer) EXCLUSIVE_LOCKS_REQUIRED(!m_peer_mutex);
+
     /** Various helpers for headers processing, invoked by ProcessHeadersMessage() */
     /** Return true if headers are continuous and have valid proof-of-work (DoS points assigned on failure) */
     bool CheckHeadersPoW(const std::vector<CBlockHeader>& headers, Peer& peer);
@@ -686,7 +706,7 @@ private:
      *              acceptance by the caller).
      */
     bool IsContinuationOfLowWorkHeadersSync(Peer& peer, CNode& pfrom,
-            std::vector<CBlockHeader>& headers)
+            std::vector<CBlockHeader>& headers, bc3header::Memo& released_memo)
         EXCLUSIVE_LOCKS_REQUIRED(peer.m_headers_sync_mutex, !m_headers_presync_mutex, g_msgproc_mutex);
     /** Check work on a headers chain to be processed, and if insufficient,
      * initiate our anti-DoS headers sync mechanism.
@@ -1935,6 +1955,7 @@ void PeerManagerImpl::MaybePunishNodeForBlock(NodeId nodeid, const BlockValidati
             break;
         }
     case BlockValidationResult::BLOCK_INVALID_HEADER:
+    case BlockValidationResult::BLOCK_CHECKPOINT:
     case BlockValidationResult::BLOCK_INVALID_PREV:
         if (peer) Misbehaving(*peer, message);
         return;
@@ -2616,6 +2637,71 @@ void PeerManagerImpl::SendBlockTransactions(CNode& pfrom, Peer& peer, const CBlo
     MakeAndPushMessage(pfrom, NetMsgType::BLOCKTXN, resp);
 }
 
+void PeerManagerImpl::ReportHeadersPresync()
+{
+    // Report progress without holding the presync mutex.
+    if (m_headers_presync_should_signal.exchange(false)) {
+        HeadersPresyncStats stats;
+        {
+            LOCK(m_headers_presync_mutex);
+            auto it = m_headers_presync_stats.find(m_headers_presync_bestpeer);
+            if (it != m_headers_presync_stats.end()) stats = it->second;
+        }
+        if (stats.second) {
+            m_chainman.ReportHeadersPresync(stats.second->first, stats.second->second);
+        }
+    }
+}
+
+bool PeerManagerImpl::HeaderBeforeHash(const CBlockHeader& header, Peer& peer)
+{
+    BlockValidationState state;
+    if (WITH_LOCK(cs_main, return m_chainman.CheckHeaderBeforeHash(header, state))) return true;
+    MaybePunishNodeForBlock(peer.m_id, state, /*via_compact_block=*/false, "invalid header before hashing");
+    return false;
+}
+
+void PeerManagerImpl::ContinueHeaders(CNode& node, Peer& peer)
+{
+    AssertLockHeld(g_msgproc_mutex);
+    auto& batch = *peer.m_pending_headers;
+    // Shared-cache and memo hits do not consume the expensive-work quantum.
+    // The wire batch size independently bounds the number of cheap lookups.
+    static constexpr unsigned MAX_BC3_HASHES_PER_TURN{8};
+    unsigned expensive{0};
+    while (batch.next < batch.headers.size() && expensive < MAX_BC3_HASHES_PER_TURN) {
+        const auto& header = batch.headers[batch.next];
+        if (!HeaderBeforeHash(header, peer)) {
+            peer.m_pending_headers.reset();
+            return;
+        }
+        if (batch.next && header.hashPrevBlock != batch.previous) {
+            Misbehaving(peer, "non-continuous headers sequence");
+            peer.m_pending_headers.reset();
+            return;
+        }
+        const auto work_before = bc3header::ThreadWork();
+        const auto hash = batch.memo.Compute(header);
+        expensive += bc3header::ThreadWork() != work_before;
+        if (!CheckProofOfWork(hash, header.nBits, m_chainparams.GetConsensus())) {
+            Misbehaving(peer, "header with invalid proof of work");
+            peer.m_pending_headers.reset();
+            return;
+        }
+        batch.previous = hash;
+        ++batch.next;
+    }
+    if (batch.next != batch.headers.size()) return;
+
+    auto complete = std::move(peer.m_pending_headers);
+    complete->memo.Seal();
+    bc3header::MemoScope scope{complete->memo};
+    // Pass the original complete batch through upstream synchronization. Its
+    // size determines whether getheaders and presync/redownload continue.
+    ProcessHeadersMessage(node, peer, std::move(complete->headers), /*via_compact_block=*/false);
+    ReportHeadersPresync();
+}
+
 bool PeerManagerImpl::CheckHeadersPoW(const std::vector<CBlockHeader>& headers, Peer& peer)
 {
     // Do these headers have proof-of-work matching what's claimed?
@@ -2682,7 +2768,7 @@ bool PeerManagerImpl::CheckHeadersAreContinuous(const std::vector<CBlockHeader>&
     return true;
 }
 
-bool PeerManagerImpl::IsContinuationOfLowWorkHeadersSync(Peer& peer, CNode& pfrom, std::vector<CBlockHeader>& headers)
+bool PeerManagerImpl::IsContinuationOfLowWorkHeadersSync(Peer& peer, CNode& pfrom, std::vector<CBlockHeader>& headers, bc3header::Memo& released_memo)
 {
     if (peer.m_headers_sync) {
         auto result = peer.m_headers_sync->ProcessNextHeaders(headers, headers.size() == m_opts.max_headers_result);
@@ -2754,6 +2840,7 @@ bool PeerManagerImpl::IsContinuationOfLowWorkHeadersSync(Peer& peer, CNode& pfro
             // We only overwrite the headers passed in if processing was
             // successful.
             headers.swap(result.pow_validated_headers);
+            released_memo = std::move(result.bc3_memo);
         }
 
         return result.success;
@@ -2796,7 +2883,8 @@ bool PeerManagerImpl::TryLowWorkHeadersSync(Peer& peer, CNode& pfrom, const CBlo
             // Now a HeadersSyncState object for tracking this synchronization
             // is created, process the headers using it as normal. Failures are
             // handled inside of IsContinuationOfLowWorkHeadersSync.
-            (void)IsContinuationOfLowWorkHeadersSync(peer, pfrom, headers);
+            bc3header::Memo unused_memo{0};
+            (void)IsContinuationOfLowWorkHeadersSync(peer, pfrom, headers, unused_memo);
         } else {
             LogDebug(BCLog::NET, "Ignoring low-work chain (height=%u) from peer=%d\n", chain_start_header.nHeight + headers.size(), pfrom.GetId());
         }
@@ -3003,10 +3091,11 @@ void PeerManagerImpl::ProcessHeadersMessage(CNode& pfrom, Peer& peer,
 
     // If we're in the middle of headers sync, let it do its magic.
     bool have_headers_sync = false;
+    bc3header::Memo released_memo{0};
     {
         LOCK(peer.m_headers_sync_mutex);
 
-        already_validated_work = IsContinuationOfLowWorkHeadersSync(peer, pfrom, headers);
+        already_validated_work = IsContinuationOfLowWorkHeadersSync(peer, pfrom, headers, released_memo);
 
         // The headers we passed in may have been:
         // - untouched, perhaps if no headers-sync was in progress, or some
@@ -3023,6 +3112,13 @@ void PeerManagerImpl::ProcessHeadersMessage(CNode& pfrom, Peer& peer,
         }
 
         have_headers_sync = !!peer.m_headers_sync;
+    }
+    // Released headers may predate this wire message. Retain their locally
+    // computed digests through validation even if the shared cache is disabled.
+    std::optional<bc3header::MemoScope> released_scope;
+    if (already_validated_work) {
+        released_memo.Seal();
+        released_scope.emplace(released_memo);
     }
 
     // Do these headers connect to something in our block index?
@@ -3426,6 +3522,13 @@ void PeerManagerImpl::ProcessGetCFCheckPt(CNode& node, Peer& peer, DataStream& v
 
 void PeerManagerImpl::ProcessBlock(CNode& node, const std::shared_ptr<const CBlock>& block, bool force_processing, bool min_pow_checked)
 {
+    // A separate blocktxn message can complete a compact block after the
+    // announcement's memo scope has ended. Reuse its hash through validation.
+    bc3header::Memo memo{(static_cast<uint32_t>(block->nVersion) & BC3_VBIT) ? 1U : 0U};
+    memo.Compute(*block);
+    memo.Seal();
+    bc3header::MemoScope memo_scope{memo};
+
     bool new_block{false};
     m_chainman.ProcessNewBlock(block, force_processing, min_pow_checked, &new_block);
     if (new_block) {
@@ -4562,8 +4665,7 @@ void PeerManagerImpl::ProcessMessage(Peer& peer, CNode& pfrom, const std::string
         CBlockHeaderAndShortTxIDs cmpctblock;
         vRecv >> cmpctblock;
 
-        bool received_new_header = false;
-        const auto blockhash = cmpctblock.header.GetHash();
+        if (!HeaderBeforeHash(cmpctblock.header, peer)) return;
 
         {
         LOCK(cs_main);
@@ -4581,10 +4683,14 @@ void PeerManagerImpl::ProcessMessage(Peer& peer, CNode& pfrom, const std::string
             return;
         }
 
-        if (!m_chainman.m_blockman.LookupBlockIndex(blockhash)) {
-            received_new_header = true;
         }
-        }
+        // Do expensive hashing outside cs_main, after the cheap admission
+        // checks, and reuse the exact result throughout compact-block handling.
+        bc3header::Memo memo{(static_cast<uint32_t>(cmpctblock.header.nVersion) & BC3_VBIT) ? 1U : 0U};
+        const auto blockhash = memo.Compute(cmpctblock.header);
+        memo.Seal();
+        bc3header::MemoScope memo_scope{memo};
+        const bool received_new_header{WITH_LOCK(cs_main, return !m_chainman.m_blockman.LookupBlockIndex(blockhash))};
 
         const CBlockIndex *pindex = nullptr;
         BlockValidationState state;
@@ -4835,21 +4941,15 @@ void PeerManagerImpl::ProcessMessage(Peer& peer, CNode& pfrom, const std::string
             ReadCompactSize(vRecv); // ignore tx count; assume it is 0.
         }
 
-        ProcessHeadersMessage(pfrom, peer, std::move(headers), /*via_compact_block=*/false);
-
-        // Check if the headers presync progress needs to be reported to validation.
-        // This needs to be done without holding the m_headers_presync_mutex lock.
-        if (m_headers_presync_should_signal.exchange(false)) {
-            HeadersPresyncStats stats;
-            {
-                LOCK(m_headers_presync_mutex);
-                auto it = m_headers_presync_stats.find(m_headers_presync_bestpeer);
-                if (it != m_headers_presync_stats.end()) stats = it->second;
-            }
-            if (stats.second) {
-                m_chainman.ReportHeadersPresync(stats.second->first, stats.second->second);
-            }
+        if (std::ranges::any_of(headers, [](const auto& header) {
+                return (static_cast<uint32_t>(header.nVersion) & BC3_VBIT) != 0;
+            })) {
+            // ProcessMessages drains this batch before polling another message.
+            peer.m_pending_headers = std::make_unique<Peer::PendingHeaders>(std::move(headers));
+            return;
         }
+        ProcessHeadersMessage(pfrom, peer, std::move(headers), /*via_compact_block=*/false);
+        ReportHeadersPresync();
 
         return;
     }
@@ -4864,6 +4964,12 @@ void PeerManagerImpl::ProcessMessage(Peer& peer, CNode& pfrom, const std::string
 
         std::shared_ptr<CBlock> pblock = std::make_shared<CBlock>();
         vRecv >> TX_WITH_WITNESS(*pblock);
+
+        if (!HeaderBeforeHash(*pblock, peer)) return;
+        bc3header::Memo memo{(static_cast<uint32_t>(pblock->nVersion) & BC3_VBIT) ? 1U : 0U};
+        memo.Compute(*pblock);
+        memo.Seal();
+        bc3header::MemoScope memo_scope{memo};
 
         LogDebug(BCLog::NET, "received block %s peer=%d\n", pblock->GetHash().ToString(), pfrom.GetId());
 
@@ -5244,6 +5350,22 @@ bool PeerManagerImpl::ProcessMessages(CNode& node, std::atomic<bool>& interruptM
     // Don't bother if send buffer is too full to respond anyway
     if (node.fPauseSend) return false;
 
+    if (peer.m_pending_headers) {
+        try {
+            ContinueHeaders(node, peer);
+            return !node.fDisconnect && !interruptMsgProc;
+        } catch (const std::exception& e) {
+            LogDebug(BCLog::NET, "%s(headers continuation): Exception '%s' (%s) caught\n", __func__, e.what(), typeid(e).name());
+        } catch (...) {
+            LogDebug(BCLog::NET, "%s(headers continuation): Unknown exception caught\n", __func__);
+        }
+        // A continuation may already have changed presync or memo state. Drop
+        // it and disconnect, without discouraging a peer for a local failure.
+        peer.m_pending_headers.reset();
+        node.fDisconnect = true;
+        return false;
+    }
+
     auto poll_result{node.PollMessage()};
     if (!poll_result) {
         // No message to process
@@ -5286,7 +5408,7 @@ bool PeerManagerImpl::ProcessMessages(CNode& node, std::atomic<bool>& interruptM
         LogDebug(BCLog::NET, "%s(%s, %u bytes): Unknown exception caught\n", __func__, SanitizeString(msg.m_type), msg.m_message_size);
     }
 
-    return fMoreWork;
+    return fMoreWork || peer.m_pending_headers != nullptr;
 }
 
 void PeerManagerImpl::ConsiderEviction(CNode& pto, Peer& peer, std::chrono::seconds time_in_seconds)

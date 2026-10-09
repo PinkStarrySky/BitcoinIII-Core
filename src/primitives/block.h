@@ -56,7 +56,10 @@ public:
         return (nBits == 0);
     }
 
+    // Bit 11 takes precedence over bit 12. Both bits remain in the preimage.
     uint256 GetHash() const;
+    uint256 GetSHA256dHash() const;
+    uint256 GetSHA3_256dHash() const;
 
     NodeSeconds Time() const
     {

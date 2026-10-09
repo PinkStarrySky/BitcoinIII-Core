@@ -15,6 +15,11 @@
 #include <map>
 #include <vector>
 
+inline constexpr uint32_t SHA3_VBIT_IDX{12};
+inline constexpr uint32_t SHA3_VBIT{uint32_t{1} << SHA3_VBIT_IDX};
+inline constexpr uint32_t BC3_VBIT_IDX{11};
+inline constexpr uint32_t BC3_VBIT{uint32_t{1} << BC3_VBIT_IDX};
+
 namespace Consensus {
 
 /**
@@ -104,6 +109,19 @@ struct Params {
      * Note that segwit v0 script rules are enforced on all blocks except the
      * BIP 16 exception blocks. */
     int SegwitHeight;
+    /** SHA3-256t activation and its historical difficulty-one target reset. */
+    int SHA3Height{std::numeric_limits<int>::max()};
+    uint32_t nBitsSHA3Height{0x1d00ffff};
+    /** Inclusive BC3Hash activation, set explicitly for every network. */
+    int BC3Height{std::numeric_limits<int>::max()};
+    /** Synthetic regtest profiles; never enabled on public networks. */
+    bool test_easy_mining{false};
+    uint32_t test_initial_nbits{0};
+    /** Fixed offline difficulty factors. No runtime calibration. */
+    uint64_t BC3HashFactorNumerator{1};
+    uint64_t BC3HashFactorDenominator{800};
+    uint64_t BC3HashOccupancyNumerator{1};
+    uint64_t BC3HashOccupancyDenominator{64};
     /** Don't warn about unknown BIP 9 activations below this height.
      * This prevents us from warning about the CSV and segwit activations. */
     int MinBIP9WarningHeight;
@@ -154,6 +172,26 @@ struct Params {
     }
 };
 
+/** Check the selector using the height of the header on its own branch. */
+inline bool ValidPoWVersion(int32_t version, int height, const Params& params)
+{
+    const auto bits{static_cast<uint32_t>(version)};
+    if (height >= params.BC3Height) return (bits & BC3_VBIT) != 0;
+    return !(bits & BC3_VBIT) && bool(bits & SHA3_VBIT) == (height >= params.SHA3Height);
+}
+
+inline int32_t ApplyPoWVersionBits(int32_t version, int height, const Params& params)
+{
+    if (height >= params.BC3Height) return version | static_cast<int32_t>(BC3_VBIT);
+    version &= ~static_cast<int32_t>(BC3_VBIT);
+    return height >= params.SHA3Height ? version | SHA3_VBIT : version & ~SHA3_VBIT;
+}
+
+inline uint32_t RequiredPoWVersionBits(int height, const Params& params)
+{
+    if (height >= params.BC3Height) return BC3_VBIT;
+    return height >= params.SHA3Height ? SHA3_VBIT : 0;
+}
 } // namespace Consensus
 
 #endif // BITCOIN_CONSENSUS_PARAMS_H

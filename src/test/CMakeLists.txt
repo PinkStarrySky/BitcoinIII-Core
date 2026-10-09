@@ -15,6 +15,7 @@ add_executable(test_bitcoin
   base32_tests.cpp
   base58_tests.cpp
   base64_tests.cpp
+  bc3_tests.cpp
   bech32_tests.cpp
   bip32_tests.cpp
   bip324_tests.cpp
@@ -28,6 +29,7 @@ add_executable(test_bitcoin
   caches_tests.cpp
   chain_tests.cpp
   chainstate_write_tests.cpp
+  checkpoints_tests.cpp
   checkqueue_tests.cpp
   cluster_linearize_tests.cpp
   coins_tests.cpp
@@ -221,3 +223,22 @@ endfunction()
 add_all_test_targets()
 
 install_binary_component(test_bitcoin INTERNAL)
+
+# Offline probe for serialized headers, bounded mining, and cache validation.
+add_executable(bc3_header_tool bc3_header_tool.cpp)
+target_link_libraries(bc3_header_tool core_interface bitcoin_consensus)
+
+# Differential arithmetic, curve, streaming and reference-vector coverage.
+add_executable(bc3_crypto_tests bc3_crypto_tests.cpp)
+target_compile_definitions(bc3_crypto_tests PRIVATE BC3_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+target_link_libraries(bc3_crypto_tests core_interface bitcoin_bc3 Boost::headers secp256k1)
+add_test(NAME bc3_crypto_compact COMMAND bc3_crypto_tests)
+add_test(NAME bc3_crypto_fast COMMAND bc3_crypto_tests fast)
+add_test(NAME bc3_cache_disabled COMMAND bc3_header_tool selftest compact 0)
+add_test(NAME bc3_cache_enabled COMMAND bc3_header_tool selftest compact 1)
+
+add_executable(bc3_standard_hashes bc3_standard_hashes.cpp)
+target_link_libraries(bc3_standard_hashes core_interface bitcoin_bc3)
+add_test(NAME bc3_standard_hashes
+  COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/test/util/bc3_standard_hashes.py $<TARGET_FILE:bc3_standard_hashes>
+)

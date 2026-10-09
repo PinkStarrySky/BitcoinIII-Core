@@ -1516,7 +1516,7 @@ BOOST_AUTO_TEST_CASE(message_sign)
     const std::string message = "Trust no one";
 
     const std::string expected_signature =
-        "IPojfrX2dfPnH26UegfbGQQLrdK844DlHq5157/P6h57WyuS/Qsl+h/WSVGDF4MUi4rWSswW38oimDYfNNUBUOk=";
+        "INArUyeNc9bFAy5dQsCzwcCfm2GjpbliHT/hqVWOXsesYKpicWy4CVB5CJAOl62vhSb3E9YXwy3H4wNdNiT36AU=";
 
     CKey privkey;
     std::string generated_signature;
@@ -1571,14 +1571,14 @@ BOOST_AUTO_TEST_CASE(message_verify)
     BOOST_CHECK_EQUAL(
         MessageVerify(
             "15CRxFdyRpGZLW9w8HnHvVduizdL5jKNbs",
-            "IPojfrX2dfPnH26UegfbGQQLrdK844DlHq5157/P6h57WyuS/Qsl+h/WSVGDF4MUi4rWSswW38oimDYfNNUBUOk=",
+            "INArUyeNc9bFAy5dQsCzwcCfm2GjpbliHT/hqVWOXsesYKpicWy4CVB5CJAOl62vhSb3E9YXwy3H4wNdNiT36AU=",
             "I never signed this"),
         MessageVerificationResult::ERR_NOT_SIGNED);
 
     BOOST_CHECK_EQUAL(
         MessageVerify(
             "15CRxFdyRpGZLW9w8HnHvVduizdL5jKNbs",
-            "IPojfrX2dfPnH26UegfbGQQLrdK844DlHq5157/P6h57WyuS/Qsl+h/WSVGDF4MUi4rWSswW38oimDYfNNUBUOk=",
+            "INArUyeNc9bFAy5dQsCzwcCfm2GjpbliHT/hqVWOXsesYKpicWy4CVB5CJAOl62vhSb3E9YXwy3H4wNdNiT36AU=",
             "Trust no one"),
         MessageVerificationResult::OK);
 
@@ -1587,11 +1587,29 @@ BOOST_AUTO_TEST_CASE(message_verify)
             "11canuhp9X2NocwCq7xNrQYTmUgZAnLK3",
             "IIcaIENoYW5jZWxsb3Igb24gYnJpbmsgb2Ygc2Vjb25kIGJhaWxvdXQgZm9yIGJhbmtzIAaHRtbCeDZINyavx14=",
             "Trust me"),
+        MessageVerificationResult::ERR_NOT_SIGNED);
+
+    BOOST_CHECK_EQUAL(
+        MessageVerify(
+            "1EfTs2B6i1CyGh5RkXfJKyNGk7PfFbwfgg",
+            "IIcaIENoYW5jZWxsb3Igb24gYnJpbmsgb2Ygc2Vjb25kIGJhaWxvdXQgZm9yIGJhbmtzIAaHRtbCeDZINyavx14=",
+            "Trust me"),
         MessageVerificationResult::OK);
+
+    // A signature using the Bitcoin message domain must not verify for BitcoinIII.
+    BOOST_CHECK_EQUAL(
+        MessageVerify(
+            "15CRxFdyRpGZLW9w8HnHvVduizdL5jKNbs",
+            "IPojfrX2dfPnH26UegfbGQQLrdK844DlHq5157/P6h57WyuS/Qsl+h/WSVGDF4MUi4rWSswW38oimDYfNNUBUOk=",
+            "Trust no one"),
+        MessageVerificationResult::ERR_NOT_SIGNED);
 }
 
 BOOST_AUTO_TEST_CASE(message_hash)
 {
+    BOOST_CHECK_EQUAL(MessageHash("Trust no one").GetHex(),
+        "c55ef1d80af9da42d5bcc2ae2924a7223b8e56e6c7b944ca29e2d2c177bbe017");
+
     const std::string unsigned_tx = "...";
     const std::string prefixed_message =
         std::string(1, (char)MESSAGE_MAGIC.length()) +

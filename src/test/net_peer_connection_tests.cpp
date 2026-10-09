@@ -30,8 +30,22 @@
 #include <boost/test/unit_test.hpp>
 
 struct LogIPsTestingSetup : public TestingSetup {
+    const decltype(CreateSock) m_create_sock_orig{CreateSock};
+
     LogIPsTestingSetup()
-        : TestingSetup{ChainType::MAIN, {.extra_args = {"-logips"}}} {}
+        : TestingSetup{ChainType::MAIN, {.extra_args = {"-logips"}}}
+    {
+        // These tests use synthetic peers; a regression must not open a real socket.
+        CreateSock = [](int, int, int) -> std::unique_ptr<Sock> {
+            BOOST_ERROR("Unexpected socket creation in peer connection unit test");
+            return {};
+        };
+    }
+
+    ~LogIPsTestingSetup()
+    {
+        CreateSock = m_create_sock_orig;
+    }
 };
 
 BOOST_FIXTURE_TEST_SUITE(net_peer_connection_tests, LogIPsTestingSetup)
@@ -93,7 +107,7 @@ BOOST_FIXTURE_TEST_CASE(test_addnode_getaddednodeinfo_and_connection_detection, 
 
     // Connect a localhost peer.
     {
-        ASSERT_DEBUG_LOG("Added connection to 127.0.0.1:8333 peer=1");
+        ASSERT_DEBUG_LOG("Added connection to 127.0.0.1:38338 peer=1");
         AddPeer(id, nodes, *peerman, *connman, ConnectionType::MANUAL, /*onion_peer=*/false, /*address=*/"127.0.0.1");
         BOOST_REQUIRE(nodes.back() != nullptr);
     }
@@ -102,7 +116,7 @@ BOOST_FIXTURE_TEST_CASE(test_addnode_getaddednodeinfo_and_connection_detection, 
     // address that resolves to multiple IPs, including that of the connected peer.
     // The connection attempt should consistently fail due to the check in ConnectNode().
     for (int i = 0; i < 10; ++i) {
-        ASSERT_DEBUG_LOG("Not opening a connection to localhost, already connected to 127.0.0.1:8333");
+        ASSERT_DEBUG_LOG("Not opening a connection to localhost, already connected to 127.0.0.1:38338");
         BOOST_CHECK(!connman->ConnectNodePublic(*peerman, "localhost", ConnectionType::MANUAL));
     }
 

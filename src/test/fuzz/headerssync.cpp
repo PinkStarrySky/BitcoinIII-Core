@@ -6,6 +6,7 @@
 #include <chain.h>
 #include <chainparams.h>
 #include <headerssync.h>
+#include <net_processing.h>
 #include <test/fuzz/fuzz.h>
 #include <test/fuzz/util.h>
 #include <test/util/setup_common.h>
@@ -14,6 +15,7 @@
 #include <util/time.h>
 #include <validation.h>
 
+#include <algorithm>
 #include <iterator>
 #include <vector>
 
@@ -66,7 +68,7 @@ FUZZ_TARGET(headers_sync_state, .init = initialize_headers_sync_state_fuzz)
 
     const HeadersSyncParams params{
         .commitment_period = fuzzed_data_provider.ConsumeIntegralInRange<size_t>(1, Params().HeadersSync().commitment_period * 2),
-        .redownload_buffer_size = fuzzed_data_provider.ConsumeIntegralInRange<size_t>(0, Params().HeadersSync().redownload_buffer_size * 2),
+        .redownload_buffer_size = fuzzed_data_provider.ConsumeIntegralInRange<size_t>(0, bc3header::Memo::MAX_HEADERS - MAX_HEADERS_RESULTS),
     };
     arith_uint256 min_work{UintToArith256(ConsumeUInt256(fuzzed_data_provider))};
     FuzzedHeadersSyncState headers_sync(
@@ -88,7 +90,7 @@ FUZZ_TARGET(headers_sync_state, .init = initialize_headers_sync_state_fuzz)
         // redownload phase.
         if (presync || fuzzed_data_provider.ConsumeBool()) {
             auto deser_headers = ConsumeDeserializable<std::vector<CBlockHeader>>(fuzzed_data_provider);
-            if (!deser_headers || deser_headers->empty()) return;
+            if (!deser_headers || deser_headers->empty() || deser_headers->size() > MAX_HEADERS_RESULTS) return;
 
             if (fuzzed_data_provider.ConsumeBool()) {
                 MakeHeadersContinuous(genesis_header, all_headers, *deser_headers);
@@ -99,7 +101,7 @@ FUZZ_TARGET(headers_sync_state, .init = initialize_headers_sync_state_fuzz)
             // Consume some headers from the redownload buffer (At least one
             // header is consumed).
             auto begin_it{redownloaded_it};
-            std::advance(redownloaded_it, fuzzed_data_provider.ConsumeIntegralInRange<int>(1, num_headers_left));
+            std::advance(redownloaded_it, fuzzed_data_provider.ConsumeIntegralInRange<int>(1, std::min<int>(num_headers_left, MAX_HEADERS_RESULTS)));
             headers.insert(headers.cend(), begin_it, redownloaded_it);
         }
 

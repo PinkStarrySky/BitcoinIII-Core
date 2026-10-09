@@ -29,6 +29,7 @@ from .authproxy import (
     JSONRPCException,
     serialization_fallback,
 )
+from .loopback import check_endpoint, enabled as loopback_only, inspect_sockets, register_port, validate_node_settings
 from .messages import NODE_P2P_V2
 from .p2p import P2P_SERVICES, P2P_SUBVERSION
 from .util import (
@@ -42,6 +43,7 @@ from .util import (
     rpc_url,
     wait_until_helper_internal,
     p2p_port,
+    rpc_port,
     tor_port,
 )
 
@@ -58,7 +60,7 @@ TEST_CLI_MAX_ARG_SIZE = 1024
 
 # The null blocks key (all 0s)
 NULL_BLK_XOR_KEY = bytes([0] * NUM_XOR_BYTES)
-BITCOIN_PID_FILENAME_DEFAULT = "bitcoind.pid"
+BITCOIN_PID_FILENAME_DEFAULT = "bitcoinIIId.pid"
 
 if sys.platform.startswith("linux"):
     UNIX_PATH_MAX = 108          # includes the trailing NUL
@@ -120,9 +122,12 @@ class TestNode():
         """
 
         self.index = i
+        if loopback_only():
+            for port in (p2p_port(i), rpc_port(i), tor_port(i)):
+                register_port(port)
         self.p2p_conn_index = 1
         self.datadir_path = datadir_path
-        self.bitcoinconf = self.datadir_path / "bitcoin.conf"
+        self.bitcoinconf = self.datadir_path / "bitcoinIII.conf"
         self.stdout_dir = self.datadir_path / "stdout"
         self.stderr_dir = self.datadir_path / "stderr"
         self.chain = chain
@@ -142,7 +147,7 @@ class TestNode():
         # Note that common args are set in the config file (see initialize_datadir)
         self.extra_args = extra_args
         self.version = version
-        # Configuration for logging is set as command-line args rather than in the bitcoin.conf file.
+        # Configuration for logging is set as command-line args rather than in the bitcoinIII.conf file.
         # This means that starting a bitcoind using the temp dir to debug a failed test won't
         # spam debug.log.
         self.args = self.binaries.node_argv(need_ipc=ipcbind) + [
@@ -259,21 +264,41 @@ class TestNode():
             return getattr(self.cli, name)
         else:
             assert self.rpc_connected and self._rpc is not None, self._node_msg("Error: no RPC connection")
-            return getattr(self._rpc, name)
+            method = getattr(self._rpc, name)
+            if loopback_only() and name in {"addnode", "addconnection"}:
+                def checked_call(*args, **kwargs):
+                    destination = args[0] if args else kwargs.get("node", kwargs.get("address", ""))
+                    check_endpoint(destination, require_port=True, owned=True)
+                    return method(*args, **kwargs)
+                return checked_call
+            return method
 
     def start(self, extra_args=None, *, cwd=None, stdout=None, stderr=None, env=None, **kwargs):
         """Start the node."""
         if extra_args is None:
             extra_args = self.extra_args
 
+        if loopback_only():
+            if self.bitcoinconf.is_symlink():
+                raise RuntimeError("Isolated test refuses a symlinked configuration")
+            checked = validate_node_settings(
+                self.args + extra_args, self.bitcoinconf.read_text(encoding="utf8"),
+                datadir=self.datadir_path, chain_path=self.chain_path)
+            if self.rpchost is not None:
+                check_endpoint(self.rpchost)
+            extra_args = [*extra_args, "-dns=0", "-dnsseed=0", "-fixedseeds=0", "-discover=0",
+                          "-listenonion=0", "-natpmp=0", "-rpcbind=127.0.0.1", "-rpcallowip=127.0.0.1"]
+            if "connect" not in checked:
+                extra_args.append("-connect=0")
+
         # If listening and no -bind is given, then bitcoind would bind P2P ports on
         # 0.0.0.0:P and 127.0.0.1:P+1 (for incoming Tor connections), where P is
         # a unique port chosen by the test framework and configured as port=P in
-        # bitcoin.conf. To avoid collisions, change it to 127.0.0.1:tor_port().
+        # bitcoinIII.conf. To avoid collisions, change it to 127.0.0.1:tor_port().
         will_listen = all(e != "-nolisten" and e != "-listen=0" for e in extra_args)
         has_explicit_bind = self.has_explicit_bind or any(e.startswith("-bind=") for e in extra_args)
         if will_listen and not has_explicit_bind:
-            extra_args.append(f"-bind=0.0.0.0:{p2p_port(self.index)}")
+            extra_args.append(f"-bind=127.0.0.1:{p2p_port(self.index)}")
             extra_args.append(f"-bind=127.0.0.1:{tor_port(self.index)}=onion")
 
         self.use_v2transport = "-v2transport=1" in extra_args or (self.default_to_v2 and "-v2transport=0" not in extra_args)
@@ -359,6 +384,12 @@ class TestNode():
                     # overhead is trivial, and the added guarantees are worth
                     # the minimal performance cost.
                 self.log.debug("RPC successfully started")
+                if loopback_only() and sys.platform == "linux":
+                    topology = inspect_sockets(self.process.pid)
+                    (self.datadir_path / "loopback-topology.json").write_text(json.dumps(topology, indent=2) + "\n")
+                    if scratch := os.environ.get("BC3_TEST_SCRATCH"):
+                        with (Path(scratch) / "topology.jsonl").open("a", encoding="utf8") as manifest:
+                            manifest.write(json.dumps({"node_index": self.index, "sockets": topology}) + "\n")
                 # Set rpc_connected even if we are in use_cli mode so that we know we can call self.stop() if needed.
                 self.rpc_connected = True
                 if self.use_cli:

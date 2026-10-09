@@ -159,6 +159,7 @@ void initialize()
     static auto setup{
         MakeNoLogFileContext<HeadersSyncSetup>(ChainType::MAIN,
                                                {
+                                                   .extra_args = {"-checkpoints=0"},
                                                    .setup_validation_interface = false,
                                                }),
     };

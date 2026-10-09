@@ -275,7 +275,7 @@ static int32_t ComputeBlockVersion(const CBlockIndex* pindexPrev, const Consensu
         }
     }
 
-    return nVersion;
+    return Consensus::ApplyPoWVersionBits(nVersion, pindexPrev ? pindexPrev->nHeight + 1 : 0, params);
 }
 
 int32_t VersionBitsCache::ComputeBlockVersion(const CBlockIndex* pindexPrev, const Consensus::Params& params)
@@ -335,6 +335,8 @@ std::vector<std::pair<int, bool>> VersionBitsCache::CheckUnknownActivations(cons
     LOCK(m_mutex);
     std::vector<std::pair<int, bool>> result;
     for (int bit = 0; bit < VERSIONBITS_NUM_BITS; ++bit) {
+        // PoW selector bits are consensus flags, not BIP9 deployments.
+        if (bit == BC3_VBIT_IDX || bit == SHA3_VBIT_IDX) continue;
         WarningBitsConditionChecker checker(chainparams, m_caches, bit);
         ThresholdState state = checker.GetStateFor(pindex, m_warning_caches.at(bit));
         if (state == ACTIVE || state == LOCKED_IN) {

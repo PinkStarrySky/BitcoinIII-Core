@@ -85,3 +85,7 @@ if(ENABLE_WALLET)
 endif()
 
 install_binary_component(bench_bitcoin INTERNAL)
+
+# Compare exactly the node's SHA3-256t and BC3Hash implementations.
+add_executable(bc3_calibrate bc3_calibrate.cpp)
+target_link_libraries(bc3_calibrate core_interface bitcoin_crypto bitcoin_bc3)

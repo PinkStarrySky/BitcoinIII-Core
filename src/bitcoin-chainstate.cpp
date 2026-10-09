@@ -93,6 +93,9 @@ public:
             case BlockValidationResult::INVALID_PREV:
                 std::cout << "A block this one builds on is invalid" << std::endl;
                 break;
+            case BlockValidationResult::CHECKPOINT:
+                std::cout << "the block forks below a known historical checkpoint" << std::endl;
+                break;
             case BlockValidationResult::TIME_FUTURE:
                 std::cout << "block timestamp was > 2 hours in the future (or our clock is bad)" << std::endl;
                 break;

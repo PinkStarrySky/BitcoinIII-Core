@@ -1,0 +1,17 @@
+{
+  "bc3mix.py": {
+    "sha256": "dfe5035f3ca78d92319853a5562f541772daf39b8220832a898fd731997ece5c",
+    "bytes": 28493,
+    "origin": "Frozen supplied reference; copied unchanged"
+  },
+  "bc3hash.py": {
+    "sha256": "97238a732d3903e1fa067de3fcc1cbd6d6d5c032526ee8031b7ab3293aafbbd6",
+    "bytes": 4639,
+    "origin": "Frozen supplied reference; copied unchanged"
+  },
+  "params-testvecs": {
+    "sha256": "dbac5cd22911c34c7c78950e11ae6ab084732e861a8280d11591eded9ae2650f",
+    "bytes": 11858,
+    "origin": "Frozen supplied reference; copied unchanged"
+  }
+}

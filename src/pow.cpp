@@ -11,6 +11,54 @@
 #include <uint256.h>
 #include <util/check.h>
 
+#include <boost/multiprecision/cpp_int.hpp>
+
+namespace {
+using WideTarget = boost::multiprecision::uint512_t;
+WideTarget Widen(arith_uint256 value)
+{
+    WideTarget result{0};
+    for (unsigned i = 0; i < 4; ++i) {
+        result |= WideTarget(value.GetLow64()) << (64 * i);
+        value >>= 64;
+    }
+    return result;
+}
+arith_uint256 Narrow(const WideTarget& value)
+{
+    arith_uint256 result;
+    for (unsigned i = 0; i < 4; ++i)
+        result |= arith_uint256(static_cast<uint64_t>(value >> (64 * i))) << (64 * i);
+    return result;
+}
+arith_uint256 ForkTarget(arith_uint256 previous, int64_t elapsed, const Consensus::Params& params)
+{
+    const auto limit = Widen(UintToArith256(params.powLimit));
+    WideTarget ordinary = Widen(previous) * static_cast<uint64_t>(elapsed) / static_cast<uint64_t>(params.nPowTargetTimespan);
+    ordinary = std::min(ordinary, limit);
+    // Apply reciprocal difficulty factors before the single compact rounding.
+    WideTarget scaled = ordinary * params.BC3HashFactorDenominator * params.BC3HashOccupancyDenominator;
+    scaled /= WideTarget(params.BC3HashFactorNumerator) * params.BC3HashOccupancyNumerator;
+    scaled = std::max(WideTarget{1}, std::min(scaled, limit));
+    return Narrow(scaled);
+}
+arith_uint256 OrdinaryTarget(arith_uint256 previous, int64_t elapsed, const Consensus::Params& params)
+{
+    const auto limit = UintToArith256(params.powLimit);
+    if (params.test_initial_nbits) {
+        // Real retargeting with regtest's nearly 256-bit easy targets would
+        // overflow the historical multiplication. Widen only the explicit
+        // synthetic fixture; do not change any public network's old rules.
+        const WideTarget adjusted = Widen(previous) * static_cast<uint64_t>(elapsed) /
+                                    static_cast<uint64_t>(params.nPowTargetTimespan);
+        return Narrow(std::min(adjusted, Widen(limit)));
+    }
+    previous *= elapsed;
+    previous /= params.nPowTargetTimespan;
+    return std::min(previous, limit);
+}
+} // namespace
+
 unsigned int GetNextWorkRequired(const CBlockIndex* pindexLast, const CBlockHeader *pblock, const Consensus::Params& params)
 {
     assert(pindexLast != nullptr);
@@ -19,6 +67,12 @@ unsigned int GetNextWorkRequired(const CBlockIndex* pindexLast, const CBlockHead
     // Only change once per difficulty adjustment interval
     if ((pindexLast->nHeight+1) % params.DifficultyAdjustmentInterval() != 0)
     {
+        // Opt-in synthetic regtest fixtures retain the real genesis identity
+        // but begin easy mining at height one. Epoch/fork rules still run.
+        if (params.test_initial_nbits && pindexLast->nHeight == 0)
+            return params.test_initial_nbits;
+        if (params.test_easy_mining && params.fPowNoRetargeting)
+            return pindexLast->nHeight == 0 ? nProofOfWorkLimit : pindexLast->nBits;
         if (params.fPowAllowMinDifficultyBlocks)
         {
             // Special difficulty rule for testnet:
@@ -49,8 +103,18 @@ unsigned int GetNextWorkRequired(const CBlockIndex* pindexLast, const CBlockHead
 
 unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nFirstBlockTime, const Consensus::Params& params)
 {
-    if (params.fPowNoRetargeting)
-        return pindexLast->nBits;
+    if (pindexLast->nHeight + 1 == params.SHA3Height && params.SHA3Height < params.BC3Height) { // Difficulty adjustment at SHA3-256t fork height
+        arith_uint256 bnNew;
+        bnNew.SetCompact(params.nBitsSHA3Height);
+        return bnNew.GetCompact();
+    }
+    const bool bc3_fork = pindexLast->nHeight + 1 == params.BC3Height;
+    if (params.fPowNoRetargeting) {
+        if (!bc3_fork) return pindexLast->nBits;
+        arith_uint256 previous;
+        previous.SetCompact(pindexLast->nBits);
+        return ForkTarget(previous, params.nPowTargetTimespan, params).GetCompact();
+    }
 
     // Limit adjustment step
     int64_t nActualTimespan = pindexLast->GetBlockTime() - nFirstBlockTime;
@@ -60,7 +124,6 @@ unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nF
         nActualTimespan = params.nPowTargetTimespan*4;
 
     // Retarget
-    const arith_uint256 bnPowLimit = UintToArith256(params.powLimit);
     arith_uint256 bnNew;
 
     // Special difficulty rule for Testnet4
@@ -75,38 +138,44 @@ unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nF
         bnNew.SetCompact(pindexLast->nBits);
     }
 
-    bnNew *= nActualTimespan;
-    bnNew /= params.nPowTargetTimespan;
-
-    if (bnNew > bnPowLimit)
-        bnNew = bnPowLimit;
-
-    return bnNew.GetCompact();
+    if (bc3_fork) return ForkTarget(bnNew, nActualTimespan, params).GetCompact();
+    return OrdinaryTarget(bnNew, nActualTimespan, params).GetCompact();
 }
 
 // Check that on difficulty adjustments, the new difficulty does not increase
 // or decrease beyond the permitted limits.
 bool PermittedDifficultyTransition(const Consensus::Params& params, int64_t height, uint32_t old_nbits, uint32_t new_nbits)
 {
+    if (params.test_initial_nbits && height == 1) return new_nbits == params.test_initial_nbits;
+    // The preceding target does not identify the epoch's base target under
+    // minimum-difficulty rules (in particular BIP94). Contextual validation
+    // still checks the exact result of GetNextWorkRequired.
     if (params.fPowAllowMinDifficultyBlocks) return true;
+    if (height == params.BC3Height) {
+        const auto old_target = DeriveTarget(old_nbits, params.powLimit);
+        const auto new_target = DeriveTarget(new_nbits, params.powLimit);
+        if (!old_target || !new_target) return false;
+        const auto small = params.fPowNoRetargeting ? params.nPowTargetTimespan : params.nPowTargetTimespan / 4;
+        const auto large = params.fPowNoRetargeting ? params.nPowTargetTimespan : params.nPowTargetTimespan * 4;
+        arith_uint256 minimum, maximum;
+        minimum.SetCompact(ForkTarget(*old_target, small, params).GetCompact());
+        maximum.SetCompact(ForkTarget(*old_target, large, params).GetCompact());
+        return *new_target >= minimum && *new_target <= maximum;
+    }
+    if (height == params.SHA3Height && height < params.BC3Height)
+        return new_nbits == params.nBitsSHA3Height;
 
     if (height % params.DifficultyAdjustmentInterval() == 0) {
         int64_t smallest_timespan = params.nPowTargetTimespan/4;
         int64_t largest_timespan = params.nPowTargetTimespan*4;
 
-        const arith_uint256 pow_limit = UintToArith256(params.powLimit);
         arith_uint256 observed_new_target;
         observed_new_target.SetCompact(new_nbits);
 
         // Calculate the largest difficulty value possible:
         arith_uint256 largest_difficulty_target;
         largest_difficulty_target.SetCompact(old_nbits);
-        largest_difficulty_target *= largest_timespan;
-        largest_difficulty_target /= params.nPowTargetTimespan;
-
-        if (largest_difficulty_target > pow_limit) {
-            largest_difficulty_target = pow_limit;
-        }
+        largest_difficulty_target = OrdinaryTarget(largest_difficulty_target, largest_timespan, params);
 
         // Round and then compare this new calculated value to what is
         // observed.
@@ -117,12 +186,7 @@ bool PermittedDifficultyTransition(const Consensus::Params& params, int64_t heig
         // Calculate the smallest difficulty value possible:
         arith_uint256 smallest_difficulty_target;
         smallest_difficulty_target.SetCompact(old_nbits);
-        smallest_difficulty_target *= smallest_timespan;
-        smallest_difficulty_target /= params.nPowTargetTimespan;
-
-        if (smallest_difficulty_target > pow_limit) {
-            smallest_difficulty_target = pow_limit;
-        }
+        smallest_difficulty_target = OrdinaryTarget(smallest_difficulty_target, smallest_timespan, params);
 
         // Round and then compare this new calculated value to what is
         // observed.

@@ -5,6 +5,7 @@
 #ifndef BITCOIN_TEST_UTIL_SETUP_COMMON_H
 #define BITCOIN_TEST_UTIL_SETUP_COMMON_H
 
+#include <chainparams.h>
 #include <common/args.h> // IWYU pragma: export
 #include <kernel/caches.h>
 #include <kernel/context.h>
@@ -99,11 +100,23 @@ struct BasicTestingSetup {
     ArgsManager m_args;
 };
 
+/** Fixture-only parameters; snapshot records never change production trust. */
+class TestChainParams : public CChainParams {
+public:
+    explicit TestChainParams(const CChainParams& original) : CChainParams(original) {}
+    void AddAssumeutxoData(const AssumeutxoData& data)
+    {
+        Assert(!AssumeutxoForHeight(data.height));
+        m_assumeutxo_data.push_back(data);
+    }
+};
+
 /** Testing setup that performs all steps up until right before
  * ChainstateManager gets initialized. Meant for testing ChainstateManager
  * initialization behaviour.
  */
 struct ChainTestingSetup : public BasicTestingSetup {
+    TestChainParams m_chainparams;
     kernel::CacheSizes m_kernel_cache_sizes{node::CalculateCacheSizes(m_args).kernel};
     bool m_coins_db_in_memory{true};
     bool m_block_tree_db_in_memory{true};
@@ -168,6 +181,9 @@ struct TestChain100Setup : public TestingSetup {
 
     //! Mine a series of new blocks on the active chain.
     void mineBlocks(int num_blocks);
+
+    /** Derive test snapshot trust from the already validated fixture UTXOs. */
+    void CreateAssumeutxoFixture();
 
     /**
     * Create a transaction, optionally setting the fee based on the feerate.

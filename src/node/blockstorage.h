@@ -412,6 +412,9 @@ public:
     /** Calculate the amount of disk space the block & undo files currently use */
     uint64_t CalculateCurrentUsage();
 
+    //! Return the highest checkpoint already present in the block index (headers suffice).
+    const CBlockIndex* GetLastCheckpoint(const CCheckpointData& data) const EXCLUSIVE_LOCKS_REQUIRED(::cs_main);
+
     //! Check if all blocks in the [upper_block, lower_block] range have data available as
     //! defined by the status mask.
     //! The caller is responsible for ensuring that lower_block is an ancestor of upper_block

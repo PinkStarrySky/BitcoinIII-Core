@@ -42,6 +42,7 @@ add_library(bitcoinkernel
   ../policy/settings.cpp
   ../policy/truc_policy.cpp
   ../pow.cpp
+  ../primitives/bc3hash.cpp
   ../primitives/block.cpp
   ../primitives/transaction.cpp
   ../pubkey.cpp
@@ -102,6 +103,7 @@ target_link_libraries(bitcoinkernel
   PRIVATE
     core_interface
     kernel_warn_interface
+    bitcoin_bc3
     secp256k1_objs
     $<$<PLATFORM_ID:Windows>:bcrypt>
     $<TARGET_NAME_IF_EXISTS:USDT::headers>

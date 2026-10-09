@@ -88,9 +88,10 @@ TX_MIN_STANDARD_VERSION = 1
 TX_MAX_STANDARD_VERSION = 3
 
 MAGIC_BYTES = {
-    "mainnet": b"\xf9\xbe\xb4\xd9",
-    "testnet4": b"\x1c\x16\x3f\x28",
-    "regtest": b"\xfa\xbf\xb5\xda",
+    "mainnet": b"\x8a\x34\x58\x76",
+    "testnet3": b"\xb4\x2a\x42\xc8",
+    "testnet4": b"\x2f\xac\xc5\xa7",
+    "regtest": b"\xf1\xb9\xeb\xd0",
     "signet": b"\x0a\x03\xcf\x40",
 }
 
@@ -771,15 +772,26 @@ class CBlockHeader:
         r += self.nNonce.to_bytes(4, "little")
         return r
 
+    def _header_digest(self):
+        header = self._serialize_header()
+        if self.nVersion & (1 << 11):
+            from .bc3 import header_digest
+            return header_digest(header)
+        if self.nVersion & (1 << 12):
+            for _ in range(3):
+                header = hashlib.sha3_256(header).digest()
+            return header
+        return hash256(header)
+
     @property
     def hash_hex(self):
         """Return block header hash as hex string."""
-        return hash256(self._serialize_header())[::-1].hex()
+        return self._header_digest()[::-1].hex()
 
     @property
     def hash_int(self):
         """Return block header hash as integer."""
-        return uint256_from_str(hash256(self._serialize_header()))
+        return uint256_from_str(self._header_digest())
 
     def __repr__(self):
         return "CBlockHeader(nVersion=%i hashPrevBlock=%064x hashMerkleRoot=%064x nTime=%s nBits=%08x nNonce=%08x)" \

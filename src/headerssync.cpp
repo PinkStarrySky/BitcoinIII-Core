@@ -54,6 +54,7 @@ void HeadersSyncState::Finalize()
     ClearShrink(m_header_commitments);
     m_last_header_received.SetNull();
     ClearShrink(m_redownloaded_headers);
+    m_bc3_redownload_memo = bc3header::Memo{0};
     m_redownload_buffer_last_hash.SetNull();
     m_redownload_buffer_first_prev_hash.SetNull();
     m_process_all_remaining_headers = false;
@@ -113,7 +114,7 @@ HeadersSyncState::ProcessingResult HeadersSyncState::ProcessNextHeaders(
 
         if (ret.success) {
             // Return any headers that are ready for acceptance.
-            ret.pow_validated_headers = PopHeadersReadyForAcceptance();
+            ret.pow_validated_headers = PopHeadersReadyForAcceptance(ret.bc3_memo);
 
             // If we hit our target blockhash, then all remaining headers will be
             // returned and we can clear any leftover internal state.
@@ -272,24 +273,30 @@ bool HeadersSyncState::ValidateAndStoreRedownloadedHeader(const CBlockHeader& he
     // Store this header for later processing.
     m_redownloaded_headers.emplace_back(header);
     m_redownload_buffer_last_height = next_height;
-    m_redownload_buffer_last_hash = header.GetHash();
+    m_redownload_buffer_last_hash = m_bc3_redownload_memo.Compute(header);
 
     return true;
 }
 
-std::vector<CBlockHeader> HeadersSyncState::PopHeadersReadyForAcceptance()
+std::vector<CBlockHeader> HeadersSyncState::PopHeadersReadyForAcceptance(bc3header::Memo& released_memo)
 {
     std::vector<CBlockHeader> ret;
 
     Assume(m_download_state == State::REDOWNLOAD);
     if (m_download_state != State::REDOWNLOAD) return ret;
 
-    while (m_redownloaded_headers.size() > m_params.redownload_buffer_size ||
-            (m_redownloaded_headers.size() > 0 && m_process_all_remaining_headers)) {
-        ret.emplace_back(m_redownloaded_headers.front().GetFullHeader(m_redownload_buffer_first_prev_hash));
-        m_redownloaded_headers.pop_front();
-        m_redownload_buffer_first_prev_hash = ret.back().GetHash();
+    m_bc3_redownload_memo.Seal();
+    {
+        bc3header::MemoScope scope{m_bc3_redownload_memo};
+        while (m_redownloaded_headers.size() > m_params.redownload_buffer_size ||
+                (m_redownloaded_headers.size() > 0 && m_process_all_remaining_headers)) {
+            ret.emplace_back(m_redownloaded_headers.front().GetFullHeader(m_redownload_buffer_first_prev_hash));
+            m_redownloaded_headers.pop_front();
+            m_redownload_buffer_first_prev_hash = ret.back().GetHash();
+        }
+        released_memo = m_bc3_redownload_memo.CopyFor(ret);
     }
+    m_bc3_redownload_memo.Discard(released_memo);
     return ret;
 }
 

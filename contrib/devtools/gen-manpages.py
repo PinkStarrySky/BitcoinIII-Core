@@ -10,13 +10,13 @@ import tempfile
 import argparse
 
 BINARIES = [
-'bin/bitcoin',
-'bin/bitcoind',
-'bin/bitcoin-cli',
-'bin/bitcoin-tx',
-'bin/bitcoin-wallet',
-'bin/bitcoin-util',
-'bin/bitcoin-qt',
+'bin/bitcoinIII',
+'bin/bitcoinIIId',
+'bin/bitcoinIII-cli',
+'bin/bitcoinIII-tx',
+'bin/bitcoinIII-wallet',
+'bin/bitcoinIII-util',
+'bin/bitcoinIII-qt',
 ]
 
 parser = argparse.ArgumentParser(
@@ -48,8 +48,38 @@ mandir = os.getenv('MANDIR', os.path.join(topdir, 'doc/man'))
 # Verify that all the required binaries are usable, and extract copyright
 # message in a first pass.
 versions = []
+query_directory = tempfile.TemporaryDirectory(prefix='bitcoinIII-manpages-')
+
+
+def isolated_query_path(abspath):
+    """Keep node help/version queries away from existing configuration and settings."""
+    name = os.path.basename(abspath)
+    if name not in ('bitcoinIIId', 'bitcoinIII-qt') or not os.access(abspath, os.X_OK):
+        return abspath
+    datadir = os.path.join(query_directory.name, name + '-data')
+    os.mkdir(datadir, 0o700)
+    config = os.path.join(datadir, 'bitcoinIII.conf')
+    with open(config, 'w', encoding='utf-8'):
+        pass
+    flags = [
+        f'-datadir={datadir}', f'-conf={config}', '-nosettings', '-listen=0',
+        '-connect=0', '-dns=0', '-dnsseed=0', '-fixedseeds=0', '-discover=0',
+        '-listenonion=0', '-natpmp=0',
+    ]
+    wrapper = os.path.join(query_directory.name, name)
+    with open(wrapper, 'w', encoding='utf-8') as output:
+        output.write(
+            f'#!{sys.executable}\n'
+            'import os\n'
+            'import sys\n'
+            f'os.execv({abspath!r}, [{abspath!r}] + {flags!r} + sys.argv[1:])\n'
+        )
+    os.chmod(wrapper, 0o700)
+    return wrapper
+
+
 for relpath in BINARIES:
-    abspath = os.path.join(builddir, relpath)
+    abspath = isolated_query_path(os.path.abspath(os.path.join(builddir, relpath)))
     try:
         r = subprocess.run([abspath, "--version"], stdout=subprocess.PIPE, check=True, text=True)
     except IOError:
@@ -94,6 +124,6 @@ with tempfile.NamedTemporaryFile('w', suffix='.h2m') as footer:
 
     # Call the binaries through help2man to produce a manual page for each of them.
     for (abspath, verstr, _) in versions:
-        outname = os.path.join(mandir, os.path.basename(abspath) + '.1')
+        outname = os.path.join(mandir, os.path.basename(abspath).replace('bitcoinIII', 'bitcoin', 1) + '.1')
         print(f'Generating {outname}…')
         subprocess.run([help2man, '-N', '--version-string=' + verstr, '--include=' + footer.name, '-o', outname, abspath], check=True)

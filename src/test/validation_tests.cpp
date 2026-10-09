@@ -8,6 +8,8 @@
 #include <core_io.h>
 #include <hash.h>
 #include <net.h>
+#include <pow.h>
+#include <primitives/bc3hash.h>
 #include <signet.h>
 #include <uint256.h>
 #include <util/chaintype.h>
@@ -20,6 +22,36 @@
 #include <boost/test/unit_test.hpp>
 
 BOOST_FIXTURE_TEST_SUITE(validation_tests, TestingSetup)
+
+BOOST_AUTO_TEST_CASE(bc3_rejects_cheap_header_failures_before_hashing)
+{
+    auto& chainman = *m_node.chainman;
+    CBlockHeader header = Params().GenesisBlock();
+    header.hashPrevBlock = Params().GenesisBlock().GetHash();
+    header.nVersion = BC3_VBIT;
+    ++header.nTime;
+
+    const auto before = bc3header::GetStats().computations;
+    for (const uint32_t bits : {0U, 0x1d80ffffU, 0x2100ffffU}) {
+        header.nBits = bits;
+        BlockValidationState state;
+        BOOST_CHECK(!chainman.ProcessNewBlockHeaders({{header}}, /*min_pow_checked=*/true, state));
+        BOOST_CHECK_EQUAL(state.GetRejectReason(), "high-hash");
+    }
+
+    // A well-formed target still cannot activate BC3 on a pre-fork parent.
+    header.nBits = Params().GenesisBlock().nBits;
+    BlockValidationState version_state;
+    BOOST_CHECK(!chainman.ProcessNewBlockHeaders({{header}}, /*min_pow_checked=*/true, version_state));
+    BOOST_CHECK_EQUAL(version_state.GetRejectReason(), "bad-version-bits");
+    BOOST_CHECK_EQUAL(bc3header::GetStats().computations, before);
+
+    // Unknown parents must remain eligible for the normal header-sync path.
+    header.hashPrevBlock = uint256::ONE;
+    BlockValidationState orphan_state;
+    BOOST_CHECK(WITH_LOCK(cs_main, return chainman.CheckHeaderBeforeHash(header, orphan_state)));
+    BOOST_CHECK_EQUAL(bc3header::GetStats().computations, before);
+}
 
 static void TestBlockSubsidyHalvings(const Consensus::Params& consensusParams)
 {
@@ -130,7 +162,13 @@ BOOST_AUTO_TEST_CASE(signet_parse_tests)
 //! Test retrieval of valid assumeutxo values.
 BOOST_AUTO_TEST_CASE(test_assumeutxo)
 {
-    const auto params = CreateChainParams(*m_node.args, ChainType::REGTEST);
+    const auto production_params = CreateChainParams(*m_node.args, ChainType::REGTEST);
+    BOOST_CHECK(production_params->GetAvailableSnapshotHeights().empty());
+    TestChainParams fixture{*production_params};
+    fixture.AddAssumeutxoData({110,
+        AssumeutxoHash{uint256{"b952555c8ab81fec46f3d4253b7af256d766ceb39fb7752b9d18cdf4a0141327"}},
+        111, uint256{"6affe030b7965ab538f820a56ef56c8149b7dc1d1c144af57113be080db7c397"}});
+    const auto* params = &fixture;
 
     // These heights don't have assumeutxo configurations associated, per the contents
     // of kernel/chainparams.cpp.

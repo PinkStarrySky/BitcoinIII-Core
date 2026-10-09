@@ -9,6 +9,7 @@
 #include <chain.h>
 #include <consensus/params.h>
 #include <net.h>
+#include <primitives/bc3hash.h>
 #include <primitives/block.h>
 #include <uint256.h>
 #include <util/bitdeque.h>
@@ -143,6 +144,7 @@ public:
     /** Result data structure for ProcessNextHeaders. */
     struct ProcessingResult {
         std::vector<CBlockHeader> pow_validated_headers;
+        bc3header::Memo bc3_memo{0};
         bool success{false};
         bool request_more{false};
     };
@@ -207,7 +209,7 @@ private:
     bool ValidateAndStoreRedownloadedHeader(const CBlockHeader& header);
 
     /** Return a set of headers that satisfy our proof-of-work threshold */
-    std::vector<CBlockHeader> PopHeadersReadyForAcceptance();
+    std::vector<CBlockHeader> PopHeadersReadyForAcceptance(bc3header::Memo& released_memo);
 
 private:
     /** NodeId of the peer (used for log messages) **/
@@ -251,6 +253,10 @@ private:
      *  until enough commitments have been verified; those are stored in
      *  m_redownloaded_headers */
     std::deque<CompressedHeader> m_redownloaded_headers;
+
+    /** Locally computed hashes for the redownload buffer plus one wire batch.
+     * This remains bounded independently of the shared digest cache. */
+    bc3header::Memo m_bc3_redownload_memo{0};
 
     /** Height of last header in m_redownloaded_headers */
     int64_t m_redownload_buffer_last_height{0};

@@ -1,37 +1,47 @@
-Bitcoin Core integration/staging tree
-=====================================
+BitcoinIII Core
+===============
 
-https://bitcoincore.org
+BitcoinIII Core is a full node and wallet for BitcoinIII (BC3), based on Bitcoin
+Core v31.1 with its upstream history preserved. This source tree includes the
+BC3Hash proof-of-work transition at mainnet height 64,512.
 
-For an immediately usable, binary version of the Bitcoin Core software, see
-https://bitcoincore.org/en/download/.
+Project: https://Bitcoin-III.org/
 
-What is Bitcoin Core?
+Source and issue tracker: https://github.com/PinkStarrySky/BitcoinIII-Core
+
+What is BitcoinIII Core?
 ---------------------
 
-Bitcoin Core connects to the Bitcoin peer-to-peer network to download and fully
+BitcoinIII Core connects to the BitcoinIII peer-to-peer network to download and fully
 validate blocks and transactions. It also includes a wallet and graphical user
 interface, which can be optionally built.
 
-Further information about Bitcoin Core is available in the [doc folder](/doc).
+Further information is available in the [BC3 fork specification](doc/bc3-fork.md)
+and [platform build instructions](doc/).
+
+Installed executables use the `bitcoinIII` prefix: `bitcoinIIId`,
+`bitcoinIII-cli`, `bitcoinIII-wallet`, `bitcoinIII-tx`, `bitcoinIII-util`,
+and optional GUI and multiprocess programs. The `bitcoinIII` wrapper can
+start the node, wallet, or GUI and call RPC methods.
+The configuration file is `bitcoinIII.conf`; the default Unix data directory
+is `~/.bitcoinIII`. Amounts use BC3 and fee rates use sat3/vB.
+See [the branding notes](doc/bitcoinIII-branding.md) for retained upstream
+source names and protocol identifiers.
 
 License
 -------
 
-Bitcoin Core is released under the terms of the MIT license. See [COPYING](COPYING) for more
+BitcoinIII Core is released under the terms of the MIT license. Original Bitcoin
+Core attribution is preserved. See [COPYING](COPYING) for more
 information or see https://opensource.org/license/MIT.
 
 Development Process
 -------------------
 
-The `master` branch is regularly built (see `doc/build-*.md` for instructions) and tested, but it is not guaranteed to be
-completely stable. [Tags](https://github.com/bitcoin/bitcoin/tags) are created
-regularly from release branches to indicate new official, stable release versions of Bitcoin Core.
-
-The https://github.com/bitcoin-core/gui repository is used exclusively for the
-development of the GUI. Its master branch is identical in all monotree
-repositories. Release branches and tags do not exist, so please do not fork
-that repository unless it is for development reasons.
+This development tree preserves the Bitcoin Core v31.1 history. Build and test
+results apply only to configurations actually exercised. The inherited release
+notes, upstream issue links, and dependency documentation retain their original
+project references as provenance.
 
 The contribution workflow is described in [CONTRIBUTING.md](CONTRIBUTING.md)
 and useful hints for developers can be found in [doc/developer-notes.md](doc/developer-notes.md).
@@ -56,8 +66,8 @@ in Python.
 These tests can be run (if the [test dependencies](/test) are installed) with: `build/test/functional/test_runner.py`
 (assuming `build` is your build directory).
 
-The CI (Continuous Integration) systems make sure that every pull request is tested on Windows, Linux, and macOS.
-The CI must pass on all commits before merge to avoid unrelated CI failures on new pull requests.
+The inherited CI configurations cover Windows, Linux, and macOS. Their presence
+does not establish BitcoinIII platform coverage or activation readiness.
 
 ### Manual Quality Assurance (QA) Testing
 
@@ -69,11 +79,5 @@ not straightforward.
 Translations
 ------------
 
-Changes to translations as well as new translations can be submitted to
-[Bitcoin Core's Transifex page](https://explore.transifex.com/bitcoin/bitcoin/).
-
-Translations are periodically pulled from Transifex and merged into the git repository. See the
-[translation process](doc/translation_process.md) for details on how this works.
-
-**Important**: We do not accept translation changes as GitHub pull requests because the next
-pull from Transifex would automatically overwrite them again.
+Translations retain upstream context names with BitcoinIII product text.
+Upstream translation imports need review to preserve the BitcoinIII identity.

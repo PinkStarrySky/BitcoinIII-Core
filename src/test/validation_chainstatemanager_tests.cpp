@@ -60,6 +60,7 @@ BOOST_FIXTURE_TEST_CASE(chainstatemanager, TestChain100Setup)
 
     // Get to a valid assumeutxo tip (per chainparams);
     mineBlocks(10);
+    CreateAssumeutxoFixture();
     BOOST_CHECK_EQUAL(WITH_LOCK(manager.GetMutex(), return manager.ActiveHeight()), 110);
     auto active_tip = WITH_LOCK(manager.GetMutex(), return manager.ActiveTip());
     auto exp_tip = c1.m_chain.Tip();
@@ -264,6 +265,7 @@ struct SnapshotTestSetup : TestChain100Setup {
         // be found.
         constexpr int snapshot_height = 110;
         mineBlocks(10);
+        CreateAssumeutxoFixture();
         initial_size += 10;
         initial_total_coins += 10;
 
@@ -325,7 +327,7 @@ struct SnapshotTestSetup : TestChain100Setup {
                 *Assert(chainman.CurrentChainstate().m_from_snapshot_blockhash));
         }
 
-        const auto& au_data = ::Params().AssumeutxoForHeight(snapshot_height);
+        const auto& au_data = chainman.GetParams().AssumeutxoForHeight(snapshot_height);
         const CBlockIndex* tip = WITH_LOCK(chainman.GetMutex(), return chainman.ActiveTip());
 
         BOOST_CHECK_EQUAL(tip->m_chain_tx_count, au_data->m_chain_tx_count);
@@ -426,7 +428,7 @@ struct SnapshotTestSetup : TestChain100Setup {
             BOOST_CHECK_EQUAL(chainman.m_chainstates.size(), 0);
             m_node.notifications = std::make_unique<KernelNotifications>(Assert(m_node.shutdown_request), m_node.exit_status, *Assert(m_node.warnings));
             const ChainstateManager::Options chainman_opts{
-                .chainparams = ::Params(),
+                .chainparams = m_chainparams,
                 .datadir = chainman.m_options.datadir,
                 .notifications = *m_node.notifications,
                 .signals = m_node.validation_signals.get(),
@@ -478,9 +480,10 @@ BOOST_FIXTURE_TEST_CASE(chainstatemanager_loadblockindex, TestChain100Setup)
     const int last_assumed_valid_idx{111};
     const int assumed_valid_start_idx = last_assumed_valid_idx - expected_assumed_valid;
 
-    // Mine to height 120, past the hardcoded regtest assumeutxo snapshot at
-    // height 110
-    mineBlocks(20);
+    // Freeze a private snapshot at height 110, then mine past it.
+    mineBlocks(10);
+    CreateAssumeutxoFixture();
+    mineBlocks(10);
 
     CBlockIndex* validated_tip{nullptr};
     CBlockIndex* assumed_base{nullptr};
@@ -509,6 +512,7 @@ BOOST_FIXTURE_TEST_CASE(chainstatemanager_loadblockindex, TestChain100Setup)
     BOOST_CHECK_EQUAL(cs1.setBlockIndexCandidates.size(), 1);
 
     // Reset some region of the chain's nStatus, removing the HAVE_DATA flag.
+    std::vector<const CBlockIndex*> pruned_indexes;
     for (int i = 0; i <= cs1.m_chain.Height(); ++i) {
         LOCK(::cs_main);
         auto index = cs1.m_chain[i];
@@ -518,6 +522,7 @@ BOOST_FIXTURE_TEST_CASE(chainstatemanager_loadblockindex, TestChain100Setup)
             index->nStatus = BlockStatus::BLOCK_VALID_TREE;
             index->nTx = 0;
             index->m_chain_tx_count = 0;
+            pruned_indexes.push_back(index);
         }
 
         ++num_indexes;
@@ -530,6 +535,17 @@ BOOST_FIXTURE_TEST_CASE(chainstatemanager_loadblockindex, TestChain100Setup)
         if (i == last_assumed_valid_idx - 1) {
             assumed_base = index;
         }
+    }
+
+    // Persist the simulated pruning after the fixture snapshot flushed the
+    // original block-index flags, so reload observes the missing-data state.
+    {
+        LOCK(::cs_main);
+        chainman.m_blockman.WriteBlockIndexDB();
+        auto& index_db = *chainman.m_blockman.m_block_tree_db;
+        int last_file{0};
+        BOOST_REQUIRE(index_db.ReadLastBlockFile(last_file));
+        index_db.WriteBatchSync({}, last_file, pruned_indexes);
     }
 
     // Note: cs2's tip is not set when ActivateExistingSnapshot is called.

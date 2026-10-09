@@ -63,6 +63,7 @@ add_library(bitcoin_consensus STATIC EXCLUDE_FROM_ALL
   consensus/merkle.cpp
   consensus/tx_check.cpp
   hash.cpp
+  primitives/bc3hash.cpp
   primitives/block.cpp
   primitives/transaction.cpp
   pubkey.cpp
@@ -75,6 +76,7 @@ target_link_libraries(bitcoin_consensus
   PRIVATE
     core_interface
     bitcoin_crypto
+    bitcoin_bc3
     secp256k1
 )
 

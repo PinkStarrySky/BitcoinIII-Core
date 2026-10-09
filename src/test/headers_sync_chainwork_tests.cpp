@@ -52,8 +52,22 @@ constexpr size_t REDOWNLOAD_BUFFER_SIZE{TARGET_BLOCKS - (MAX_HEADERS_RESULTS + 1
 constexpr size_t COMMITMENT_PERIOD{600}; // Somewhat close to mainnet.
 
 struct HeadersGeneratorSetup : public RegTestingSetup {
-    const CBlock& genesis{Params().GenesisBlock()};
-    CBlockIndex& chain_start{WITH_LOCK(::cs_main, return *Assert(m_node.chainman->m_blockman.LookupBlockIndex(genesis.GetHash())))};
+    // The network genesis has difficulty one. This fixture needs a synthetic
+    // starting header with two units of work, just like its generated headers.
+    const CBlockHeader start_header{[] {
+        CBlockHeader header{Params().GenesisBlock()};
+        header.nBits = UintToArith256(Params().GetConsensus().powLimit).GetCompact();
+        while (!CheckProofOfWork(header.GetHash(), header.nBits, Params().GetConsensus())) ++header.nNonce;
+        return header;
+    }()};
+    const uint256 start_hash{start_header.GetHash()};
+    CBlockIndex chain_start{start_header};
+
+    HeadersGeneratorSetup()
+    {
+        chain_start.phashBlock = &start_hash;
+        chain_start.nChainWork = GetBlockProof(chain_start);
+    }
 
     // Generate headers for two different chains (using differing merkle roots
     // to ensure the headers are different).
@@ -63,19 +77,19 @@ struct HeadersGeneratorSetup : public RegTestingSetup {
         // roughly as the coefficient 0x7fffff with the exponent 0x20 (32 bytes).
         // This implies around every 2nd hash attempt should succeed, which
         // is why CHAIN_WORK == TARGET_BLOCKS * 2.
-        assert(genesis.nBits == 0x207fffff);
+        assert(start_header.nBits == 0x207fffff);
 
-        // Subtract 1 since the genesis block also contributes work so we reach
+        // Subtract 1 since the starting header also contributes work so we reach
         // the CHAIN_WORK target.
-        static const auto first_chain{GenerateHeaders(/*count=*/TARGET_BLOCKS - 1, genesis.GetHash(),
-                genesis.nVersion, genesis.nTime, /*merkle_root=*/uint256::ZERO, genesis.nBits)};
+        static const auto first_chain{GenerateHeaders(/*count=*/TARGET_BLOCKS - 1, start_header.GetHash(),
+                start_header.nVersion, start_header.nTime, /*merkle_root=*/uint256::ZERO, start_header.nBits)};
         return first_chain;
     }
     const std::vector<CBlockHeader>& SecondChain()
     {
         // Subtract 2 to keep total work below the target.
-        static const auto second_chain{GenerateHeaders(/*count=*/TARGET_BLOCKS - 2, genesis.GetHash(),
-                genesis.nVersion, genesis.nTime, /*merkle_root=*/uint256::ONE, genesis.nBits)};
+        static const auto second_chain{GenerateHeaders(/*count=*/TARGET_BLOCKS - 2, start_header.GetHash(),
+                start_header.nVersion, start_header.nTime, /*merkle_root=*/uint256::ONE, start_header.nBits)};
         return second_chain;
     }
 
@@ -129,7 +143,7 @@ std::vector<CBlockHeader> HeadersGeneratorSetup::GenerateHeaders(
     return headers;
 }
 
-// In this test, we construct two sets of headers from genesis, one with
+// In this test, we construct two sets of headers from a synthetic start, one with
 // sufficient proof of work and one without.
 // 1. We deliver the first set of headers and verify that the headers sync state
 //    updates to the REDOWNLOAD phase successfully.
@@ -164,7 +178,7 @@ BOOST_AUTO_TEST_CASE(sneaky_redownload)
         hss, /*exp_state=*/State::REDOWNLOAD,
         /*exp_success=*/true, /*exp_request_more=*/true,
         /*exp_headers_size=*/0, /*exp_pow_validated_prev=*/std::nullopt,
-        /*exp_locator_hash=*/genesis.GetHash());
+        /*exp_locator_hash=*/start_header.GetHash());
 
     // Below is the number of commitment bits that must randomly match between
     // the two chains for this test to spuriously fail. 1 / 2^25 =
@@ -190,12 +204,12 @@ BOOST_AUTO_TEST_CASE(happy_path)
         HeadersSyncState hss{CreateState()};
 
         // Sufficient work transitions us from PRESYNC to REDOWNLOAD:
-        const auto genesis_hash{genesis.GetHash()};
+        const auto first_prev_hash{start_header.GetHash()};
         CHECK_RESULT(hss.ProcessNextHeaders(first_chain, full_headers_message),
             hss, /*exp_state=*/State::REDOWNLOAD,
             /*exp_success=*/true, /*exp_request_more=*/true,
             /*exp_headers_size=*/0, /*exp_pow_validated_prev=*/std::nullopt,
-            /*exp_locator_hash=*/genesis_hash);
+            /*exp_locator_hash=*/first_prev_hash);
 
         // Process only so that the internal threshold isn't exceeded, meaning
         // validated headers shouldn't be returned yet:
@@ -209,7 +223,7 @@ BOOST_AUTO_TEST_CASE(happy_path)
         CHECK_RESULT(hss.ProcessNextHeaders({{first_chain[REDOWNLOAD_BUFFER_SIZE]}}, true),
             hss, /*exp_state=*/State::REDOWNLOAD,
             /*exp_success=*/true, /*exp_request_more=*/true,
-            /*exp_headers_size=*/1, /*exp_pow_validated_prev=*/genesis_hash,
+            /*exp_headers_size=*/1, /*exp_pow_validated_prev=*/first_prev_hash,
             /*exp_locator_hash=*/first_chain[REDOWNLOAD_BUFFER_SIZE].GetHash());
 
         // Feed in remaining headers, meeting the work threshold again and

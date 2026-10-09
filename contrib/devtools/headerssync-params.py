@@ -354,4 +354,5 @@ def analyze(when):
     print(f"  (where each attack costs {attack_volume / 8388608:.3f} MiB bandwidth)")
 
 
-analyze(TIME)
+if __name__ == "__main__":
+    analyze(TIME)

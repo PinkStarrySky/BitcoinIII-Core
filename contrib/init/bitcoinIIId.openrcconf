@@ -1,0 +1,33 @@
+# /etc/conf.d/bitcoinIIId: config file for /etc/init.d/bitcoinIIId
+
+# Config file location
+#BITCOIND_CONFIGFILE="/etc/bitcoinIII/bitcoinIII.conf"
+
+# What directory to write pidfile to?  (created and owned by $BITCOIND_USER)
+#BITCOIND_PIDDIR="/var/run/bitcoinIIId"
+
+# What filename to give the pidfile
+#BITCOIND_PIDFILE="${BITCOIND_PIDDIR}/bitcoinIIId.pid"
+
+# Where to write bitcoinIIId data (be mindful that the blockchain is large)
+#BITCOIND_DATADIR="/var/lib/bitcoinIIId"
+
+# User and group to own bitcoinIIId process
+#BITCOIND_USER="bitcoinIII"
+#BITCOIND_GROUP="bitcoinIII"
+
+# Path to bitcoinIIId executable
+#BITCOIND_BIN="/usr/bin/bitcoinIIId"
+
+# Nice value to run bitcoinIIId under
+#BITCOIND_NICE=0
+
+# Additional options (avoid -conf and -datadir, use flags above)
+#BITCOIND_OPTS=""
+
+# The timeout in seconds OpenRC will wait for bitcoinIIId to terminate
+# after a SIGTERM has been raised.
+# Note that this will be mapped as argument to start-stop-daemon's
+# '--retry' option, which means you can specify a retry schedule
+# here. For more information see man 8 start-stop-daemon.
+BITCOIND_SIGTERM_TIMEOUT=600

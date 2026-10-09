@@ -5,7 +5,10 @@
 
 #include <primitives/block.h>
 
+#include <consensus/params.h>
+#include <crypto/sha3.h>
 #include <hash.h>
+#include <primitives/bc3hash.h>
 #include <tinyformat.h>
 
 #include <memory>
@@ -14,7 +17,26 @@
 
 uint256 CBlockHeader::GetHash() const
 {
+    if (static_cast<uint32_t>(nVersion) & BC3_VBIT) return bc3header::HashCached(*this);
+    if (static_cast<uint32_t>(nVersion) & SHA3_VBIT) return GetSHA3_256dHash();
+    return GetSHA256dHash();
+}
+
+uint256 CBlockHeader::GetSHA256dHash() const
+{
     return (HashWriter{} << *this).GetHash();
+}
+
+uint256 CBlockHeader::GetSHA3_256dHash() const
+{
+    // The historical method name is retained; SHA3-256t applies SHA3 three times.
+    const auto bytes{bc3header::Serialize(*this)};
+    uint256 result;
+    SHA3_256 hasher;
+    hasher.Write(bytes).Finalize(result);
+    hasher.Reset().Write(result).Finalize(result);
+    hasher.Reset().Write(result).Finalize(result);
+    return result;
 }
 
 std::string CBlock::ToString() const

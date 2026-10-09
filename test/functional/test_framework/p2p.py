@@ -87,6 +87,7 @@ from test_framework.util import (
     p2p_port,
     wait_until_helper_internal,
 )
+from test_framework.loopback import check_address, check_owned_port, enabled as loopback_only, register_port
 from test_framework.v2_p2p import (
     EncryptedP2PState,
     MSGTYPE_TO_SHORTID,
@@ -197,6 +198,9 @@ class P2PConnection(asyncio.Protocol):
         self.p2p_connected_to_node = dstport != 0
 
     def peer_connect(self, dstaddr, dstport, *, net, timeout_factor, supports_v2_p2p):
+        if loopback_only():
+            check_address(dstaddr, dstport)
+            check_owned_port(dstport)
         self.peer_connect_helper(dstaddr, dstport, net, timeout_factor)
         if supports_v2_p2p:
             self.v2_state = EncryptedP2PState(initiating=True, net=net)
@@ -777,6 +781,9 @@ class NetworkThread(threading.Thread):
 
     @classmethod
     async def create_listen_server(cls, addr, port, callback, proto):
+        if loopback_only():
+            check_address(addr, port)
+            register_port(port)
         def peer_protocol():
             """Returns a function that does the protocol handling for a new
             connection. To allow different connections to have different

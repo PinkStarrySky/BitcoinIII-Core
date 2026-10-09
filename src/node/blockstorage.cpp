@@ -130,6 +130,11 @@ bool BlockTreeDB::LoadBlockIndexGuts(const Consensus::Params& consensusParams, s
         if (pcursor->GetKey(key) && key.first == DB_BLOCK_INDEX) {
             CDiskBlockIndex diskindex;
             if (pcursor->GetValue(diskindex)) {
+                if (!DeriveTarget(diskindex.nBits, consensusParams.powLimit) ||
+                    !Consensus::ValidPoWVersion(diskindex.nVersion, diskindex.nHeight, consensusParams)) {
+                    LogError("%s: invalid target or PoW version in block index at height %d", __func__, diskindex.nHeight);
+                    return false;
+                }
                 // Construct block index object
                 CBlockIndex* pindexNew = insertBlockIndex(diskindex.ConstructBlockHash());
                 pindexNew->pprev          = insertBlockIndex(diskindex.hashPrev);
@@ -606,6 +611,15 @@ void BlockManager::ScanAndUnlinkAlreadyPrunedFiles()
     UnlinkPrunedFiles(block_files_to_prune);
 }
 
+const CBlockIndex* BlockManager::GetLastCheckpoint(const CCheckpointData& data) const
+{
+    AssertLockHeld(::cs_main);
+    for (auto it = data.mapCheckpoints.rbegin(); it != data.mapCheckpoints.rend(); ++it) {
+        if (const auto* index = LookupBlockIndex(it->second)) return index;
+    }
+    return nullptr;
+}
+
 bool BlockManager::IsBlockPruned(const CBlockIndex& block) const
 {
     AssertLockHeld(::cs_main);
@@ -1051,6 +1065,11 @@ bool BlockManager::ReadBlock(CBlock& block, const FlatFilePos& pos, const std::o
         return false;
     }
 
+    // Reject malformed targets before computing the expensive header hash.
+    if (!DeriveTarget(block.nBits, GetConsensus().powLimit)) {
+        LogError("Errors in block header at %s while reading block", pos.ToString());
+        return false;
+    }
     const auto block_hash{block.GetHash()};
 
     // Check the header
