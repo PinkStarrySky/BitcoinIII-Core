@@ -16,6 +16,7 @@
 #include <util/hasher.h>
 
 #include <deque>
+#include <optional>
 #include <vector>
 
 // A compressed CBlockHeader, which leaves out the prevhash
@@ -208,6 +209,12 @@ private:
      * buffer for later processing */
     bool ValidateAndStoreRedownloadedHeader(const CBlockHeader& header);
 
+    /** Exact activation/ASERT check using only the parent and this branch's
+     * reference-parent time; the legacy pre-fork check remains a bound. */
+    bool CheckDifficulty(const CBlockHeader& header, int64_t parent_height,
+                         uint32_t parent_time, uint32_t parent_bits,
+                         std::optional<int64_t> reference_parent_time) const;
+
     /** Return a set of headers that satisfy our proof-of-work threshold */
     std::vector<CBlockHeader> PopHeadersReadyForAcceptance(bc3header::Memo& released_memo);
 
@@ -249,6 +256,10 @@ private:
     /** Height of m_last_header_received */
     int64_t m_current_height{0};
 
+    /** F-1 timestamp on the presynchronized branch. Never borrowed from a
+     * different branch, including the redownloaded branch. */
+    std::optional<int64_t> m_presync_reference_parent_time;
+
     /** During phase 2 (REDOWNLOAD), we buffer redownloaded headers in memory
      *  until enough commitments have been verified; those are stored in
      *  m_redownloaded_headers */
@@ -260,6 +271,12 @@ private:
 
     /** Height of last header in m_redownloaded_headers */
     int64_t m_redownload_buffer_last_height{0};
+
+    /** Parent difficulty context persists even when the lookahead buffer is
+     * drained. The reference is reconstructed independently on redownload. */
+    uint32_t m_redownload_last_time{0};
+    uint32_t m_redownload_last_bits{0};
+    std::optional<int64_t> m_redownload_reference_parent_time;
 
     /** Hash of last header in m_redownloaded_headers (initialized to
      * m_chain_start). We have to cache it because we don't have hashPrevBlock

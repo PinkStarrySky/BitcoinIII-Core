@@ -1,5 +1,6 @@
 // Copyright (c) 2009-2010 Satoshi Nakamoto
 // Copyright (c) 2009-present The Bitcoin Core developers
+// Copyright (c) 2017-2020 The Bitcoin developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
@@ -31,17 +32,6 @@ arith_uint256 Narrow(const WideTarget& value)
         result |= arith_uint256(static_cast<uint64_t>(value >> (64 * i))) << (64 * i);
     return result;
 }
-arith_uint256 ForkTarget(arith_uint256 previous, int64_t elapsed, const Consensus::Params& params)
-{
-    const auto limit = Widen(UintToArith256(params.powLimit));
-    WideTarget ordinary = Widen(previous) * static_cast<uint64_t>(elapsed) / static_cast<uint64_t>(params.nPowTargetTimespan);
-    ordinary = std::min(ordinary, limit);
-    // Apply reciprocal difficulty factors before the single compact rounding.
-    WideTarget scaled = ordinary * params.BC3HashFactorDenominator * params.BC3HashOccupancyDenominator;
-    scaled /= WideTarget(params.BC3HashFactorNumerator) * params.BC3HashOccupancyNumerator;
-    scaled = std::max(WideTarget{1}, std::min(scaled, limit));
-    return Narrow(scaled);
-}
 arith_uint256 OrdinaryTarget(arith_uint256 previous, int64_t elapsed, const Consensus::Params& params)
 {
     const auto limit = UintToArith256(params.powLimit);
@@ -59,9 +49,166 @@ arith_uint256 OrdinaryTarget(arith_uint256 previous, int64_t elapsed, const Cons
 }
 } // namespace
 
+// Ported from Bitcoin Cash Node v29.2.0, commit
+// 07576013c91ff4a3a74acd85f189c69121cdad1b, src/pow.cpp (MIT).
+// Keep the upstream 256-bit implementation for mainnet, testnet and testnet4.
+// ASERT calculation function.
+// Clamps to powLimit.
+arith_uint256 CalculateASERT(const arith_uint256 &refTarget,
+                             const int64_t nPowTargetSpacing,
+                             const int64_t nTimeDiff,
+                             const int64_t nHeightDiff,
+                             const arith_uint256 &powLimit,
+                             const int64_t nHalfLife) noexcept {
+
+    // Input target must never be zero nor exceed powLimit.
+    assert(refTarget > 0 && refTarget <= powLimit);
+
+    // We need some leading zero bits in powLimit in order to have room to handle
+    // overflows easily. 32 leading zero bits is more than enough.
+    assert((powLimit >> 224) == 0);
+
+    // Height diff should NOT be negative.
+    assert(nHeightDiff >= 0);
+
+    // It will be helpful when reading what follows, to remember that
+    // nextTarget is adapted from anchor block target value.
+
+    // Ultimately, we want to approximate the following ASERT formula, using only integer (fixed-point) math:
+    //     new_target = old_target * 2^((blocks_time - IDEAL_BLOCK_TIME * (height_diff + 1)) / nHalfLife)
+
+    // First, we'll calculate the exponent:
+    assert( llabs(nTimeDiff - nPowTargetSpacing * nHeightDiff) < (1ll << (63 - 16)) );
+    const int64_t exponent = ((nTimeDiff - nPowTargetSpacing * (nHeightDiff + 1)) * 65536) / nHalfLife;
+
+    // Next, we use the 2^x = 2 * 2^(x-1) identity to shift our exponent into the [0, 1) interval.
+    // The truncated exponent tells us how many shifts we need to do
+    // Note1: This needs to be a right shift. Right shift rounds downward (floored division),
+    //        whereas integer division in C++ rounds towards zero (truncated division).
+    // Note2: This algorithm uses arithmetic shifts of negative numbers. This
+    //        is unpecified but very common behavior for C++ compilers before
+    //        C++20, and standard with C++20. We must check this behavior e.g.
+    //        using static_assert.
+    static_assert(int64_t(-1) >> 1 == int64_t(-1),
+                  "ASERT algorithm needs arithmetic shift support");
+
+    // Now we compute an approximated target * 2^(exponent/65536.0)
+
+    // First decompose exponent into 'integer' and 'fractional' parts:
+    int64_t shifts = exponent >> 16;
+    const auto frac = uint16_t(exponent);
+    assert(exponent == (shifts * 65536) + frac);
+
+    // multiply target by 65536 * 2^(fractional part)
+    // 2^x ~= (1 + 0.695502049*x + 0.2262698*x**2 + 0.0782318*x**3) for 0 <= x < 1
+    // Error versus actual 2^x is less than 0.013%.
+    const uint32_t factor = 65536 + ((
+        + 195766423245049ull * frac
+        + 971821376ull * frac * frac
+        + 5127ull * frac * frac * frac
+        + (1ull << 47)
+        ) >> 48);
+    // this is always < 2^241 since refTarget < 2^224
+    arith_uint256 nextTarget = refTarget * factor;
+
+    // multiply by 2^(integer part) / 65536
+    shifts -= 16;
+    if (shifts <= 0) {
+        nextTarget >>= -shifts;
+    } else {
+        // Detect overflow that would discard high bits
+        const auto nextTargetShifted = nextTarget << shifts;
+        if ((nextTargetShifted >> shifts) != nextTarget) {
+            // If we had wider integers, the final value of nextTarget would
+            // be >= 2^256 so it would have just ended up as powLimit anyway.
+            nextTarget = powLimit;
+        } else {
+            // Shifting produced no overflow, can assign value
+            nextTarget = nextTargetShifted;
+        }
+    }
+
+    if (nextTarget == 0) {
+        // 0 is not a valid target, but 1 is.
+        nextTarget = arith_uint256(1);
+    } else if (nextTarget > powLimit) {
+        nextTarget = powLimit;
+    }
+
+    // we return from only 1 place for copy elision
+    return nextTarget;
+}
+
+// Regtest's 255-bit and signet's 234-bit powLimits cannot satisfy BCHN's
+// headroom assertion.
+// Its largest product needs 272 bits, so 512 bits suffice before shifting.
+// Compare before left shifts; arbitrary timestamp/height gaps must saturate
+// without wrapping even when the requested shift exceeds the integer width.
+arith_uint256 CalculateASERTWide(const arith_uint256& refTarget,
+                                 const int64_t nPowTargetSpacing,
+                                 const int64_t nTimeDiff,
+                                 const int64_t nHeightDiff,
+                                 const arith_uint256& powLimit,
+                                 const int64_t nHalfLife) noexcept
+{
+    assert(refTarget > 0 && refTarget <= powLimit);
+    assert(nHeightDiff >= 0);
+    assert(llabs(nTimeDiff - nPowTargetSpacing * nHeightDiff) < (1ll << (63 - 16)));
+    const int64_t exponent = ((nTimeDiff - nPowTargetSpacing * (nHeightDiff + 1)) * 65536) / nHalfLife;
+    int64_t shifts = (exponent >> 16) - 16;
+    const auto frac = uint16_t(exponent);
+    const uint32_t factor = 65536 + ((
+        195766423245049ull * frac + 971821376ull * frac * frac +
+        5127ull * frac * frac * frac + (1ull << 47)) >> 48);
+    WideTarget next = Widen(refTarget) * factor;
+    const WideTarget limit = Widen(powLimit);
+    if (shifts <= 0) {
+        next = shifts <= -512 ? WideTarget{0} : next >> -shifts;
+    } else {
+        if (shifts >= 256 || next > (limit >> shifts)) return powLimit;
+        next <<= shifts;
+    }
+    return Narrow(std::max(WideTarget{1}, std::min(next, limit)));
+}
+
+uint32_t GetNextASERTWorkRequired(const int parent_height,
+                                 const int64_t parent_time,
+                                 const uint32_t parent_nbits,
+                                 const int64_t candidate_time,
+                                 const int64_t reference_parent_time,
+                                 const Consensus::Params& params)
+{
+    assert(parent_height >= params.BC3Height - 1);
+    // The activation reset has priority over every DAA exception.
+    if (parent_height == params.BC3Height - 1) return params.nBitsBC3Height;
+    // Explicit regtest no-retarget mode remains fixed even after a long delay.
+    if (params.fPowNoRetargeting) return parent_nbits;
+    // BCHN's post-activation testnet exception. The next timely block returns
+    // directly to the absolute schedule, without walking minimum-target blocks.
+    if (params.fPowAllowMinDifficultyBlocks && candidate_time > parent_time + 2 * params.nPowTargetSpacing)
+        return UintToArith256(params.powLimit).GetCompact();
+    const arith_uint256 ref_target = arith_uint256().SetCompact(params.nBitsBC3Height);
+    const auto calculate = params.fASERTUseWideArithmetic ? CalculateASERTWide : CalculateASERT;
+    return calculate(ref_target, params.nPowTargetSpacing,
+                     parent_time - reference_parent_time, parent_height - params.BC3Height,
+                     UintToArith256(params.powLimit), params.nASERTHalfLife).GetCompact();
+}
+
 unsigned int GetNextWorkRequired(const CBlockIndex* pindexLast, const CBlockHeader *pblock, const Consensus::Params& params)
 {
     assert(pindexLast != nullptr);
+    if (pindexLast->nHeight >= params.BC3Height - 1) {
+        // Reference lookup is always on this candidate parent's own branch.
+        // F and its target are fixed; only the F-1 timestamp needs looking up.
+        int64_t reference_parent_time{0};
+        if (pindexLast->nHeight >= params.BC3Height && !params.fPowNoRetargeting) {
+            const CBlockIndex* reference_parent = pindexLast->GetAncestor(params.BC3Height - 1);
+            assert(reference_parent);
+            reference_parent_time = reference_parent->GetBlockTime();
+        }
+        return GetNextASERTWorkRequired(pindexLast->nHeight, pindexLast->GetBlockTime(),
+                                        pindexLast->nBits, pblock->GetBlockTime(), reference_parent_time, params);
+    }
     unsigned int nProofOfWorkLimit = UintToArith256(params.powLimit).GetCompact();
 
     // Only change once per difficulty adjustment interval
@@ -108,13 +255,10 @@ unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nF
         bnNew.SetCompact(params.nBitsSHA3Height);
         return bnNew.GetCompact();
     }
-    const bool bc3_fork = pindexLast->nHeight + 1 == params.BC3Height;
-    if (params.fPowNoRetargeting) {
-        if (!bc3_fork) return pindexLast->nBits;
-        arith_uint256 previous;
-        previous.SetCompact(pindexLast->nBits);
-        return ForkTarget(previous, params.nPowTargetTimespan, params).GetCompact();
-    }
+    // This helper is solely the historical epoch retarget. Post-F callers
+    // must use GetNextWorkRequired, including at old epoch boundaries.
+    assert(pindexLast->nHeight < params.BC3Height - 1);
+    if (params.fPowNoRetargeting) return pindexLast->nBits;
 
     // Limit adjustment step
     int64_t nActualTimespan = pindexLast->GetBlockTime() - nFirstBlockTime;
@@ -138,7 +282,6 @@ unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nF
         bnNew.SetCompact(pindexLast->nBits);
     }
 
-    if (bc3_fork) return ForkTarget(bnNew, nActualTimespan, params).GetCompact();
     return OrdinaryTarget(bnNew, nActualTimespan, params).GetCompact();
 }
 
@@ -146,22 +289,16 @@ unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nF
 // or decrease beyond the permitted limits.
 bool PermittedDifficultyTransition(const Consensus::Params& params, int64_t height, uint32_t old_nbits, uint32_t new_nbits)
 {
-    if (params.test_initial_nbits && height == 1) return new_nbits == params.test_initial_nbits;
-    // The preceding target does not identify the epoch's base target under
-    // minimum-difficulty rules (in particular BIP94). Contextual validation
-    // still checks the exact result of GetNextWorkRequired.
-    if (params.fPowAllowMinDifficultyBlocks) return true;
-    if (height == params.BC3Height) {
-        const auto old_target = DeriveTarget(old_nbits, params.powLimit);
-        const auto new_target = DeriveTarget(new_nbits, params.powLimit);
-        if (!old_target || !new_target) return false;
-        const auto small = params.fPowNoRetargeting ? params.nPowTargetTimespan : params.nPowTargetTimespan / 4;
-        const auto large = params.fPowNoRetargeting ? params.nPowTargetTimespan : params.nPowTargetTimespan * 4;
-        arith_uint256 minimum, maximum;
-        minimum.SetCompact(ForkTarget(*old_target, small, params).GetCompact());
-        maximum.SetCompact(ForkTarget(*old_target, large, params).GetCompact());
-        return *new_target >= minimum && *new_target <= maximum;
+    // A target-only filter cannot prove ASERT's exact result. Callers must
+    // additionally use the branch reference timestamp via GetNextASERTWorkRequired.
+    if (height == params.BC3Height) return new_nbits == params.nBitsBC3Height;
+    if (height > params.BC3Height) {
+        if (!DeriveTarget(new_nbits, params.powLimit)) return false;
+        return !params.fPowNoRetargeting || old_nbits == new_nbits;
     }
+    if (params.test_initial_nbits && height == 1) return new_nbits == params.test_initial_nbits;
+    // Minimum-difficulty and BIP94 epochs need full contextual validation.
+    if (params.fPowAllowMinDifficultyBlocks) return true;
     if (height == params.SHA3Height && height < params.BC3Height)
         return new_nbits == params.nBitsSHA3Height;
 

@@ -1,7 +1,7 @@
 # BC3Hash consensus and integration
 
 This BitcoinIII candidate is based on Bitcoin Core v31.1. Mainnet switches from
-SHA3-256t to BC3Hash at height **64,512**, inclusive. The inherited genesis blocks,
+SHA3-256t to BC3Hash and aserti3-2d at height **64,400**, inclusive. The inherited genesis blocks,
 network magic, ports, address encodings, monetary rules, and proof-of-work limits
 are preserved. Runtime hash mode, caching, and work scheduling do not select
 consensus rules.
@@ -10,25 +10,28 @@ consensus rules.
 
 | Chain | First SHA3-256t height | First BC3Hash height | P2P / RPC |
 |---|---:|---:|---|
-| main | 30,240 | 64,512 | 38338 / 38337 |
-| testnet3 | 2,016 | 64,512 | 28338 / 28337 |
-| testnet4 | 2,016 | 64,512 | 58338 / 58337 |
-| signet | 2,016 | 64,512 | 48338 / 48337 |
+| main | 30,240 | 64,400 | 38338 / 38337 |
+| testnet3 | 2,016 | 64,400 | 28338 / 28337 |
+| testnet4 | 2,016 | 64,400 | 58338 / 58337 |
+| signet | 2,016 | 64,400 | 48338 / 48337 |
 | regtest | 2,016 | 4,032 | 28448 / 28447 |
 
-All activation heights are retarget boundaries. Public-network heights and
-factors are fixed consensus parameters. Regtest can override the heights using
-`-testactivationheight=sha3@144` and `-testactivationheight=bc3@288`. Each override
-must be a positive retarget boundary. If regtest activates BC3Hash first, the
-later SHA3 activation is superseded.
+Public-network heights and targets are fixed consensus parameters. Regtest can
+override heights using `-testactivationheight=sha3@144` and
+`-testactivationheight=bc3@151`. BC3 accepts any positive height; the historical
+SHA3 override must remain a positive retarget boundary. If regtest activates
+BC3Hash first, the later SHA3 activation is superseded.
 
 Regtest retains its inherited difficulty-one genesis. Tests can explicitly use
 `-testactivationheight=easymining@1` to begin easy mining after that genesis; a
 SHA3 height override also gives the synthetic SHA3 fork an easy target. The
-separate `-test=bc3retarget` profile enables real retargeting with an initial
-`0x1f008000` target, disables minimum-difficulty exceptions, and permits testing
-the activation adjustment without target saturation. These profiles apply only
-to regtest.
+separate `-test=bc3asert` profile starts at `0x207fffff`, resets at F to
+`0x2070ffff`, and disables both minimum-difficulty exceptions and no-retargeting.
+The old `-test=bc3retarget` name is retained as an alias for this ASERT profile;
+its superseded scaling-factor semantics are intentionally removed. Without
+this profile, regtest resets to `0x207fffff` at F and preserves the parent's
+target afterward, including delayed blocks and old 144-block boundaries.
+These profiles apply only to regtest. See [configuration and arithmetic details](bc3/asert.md).
 
 ## Header identity and version rules
 
@@ -93,32 +96,36 @@ supporting `unsigned __int128`; unsupported compilers fail configuration.
 
 ## Activation target
 
-At BC3 activation, perform the ordinary retarget and multiply its unrounded
-target by **51,200**: the fixed hash-cost ratio is 800 and remaining occupancy is
-1/64. These are fixed consensus factors, not a runtime speed measurement.
-For mainnet, with `F = 64512`:
+At BC3 activation, require exactly `nBitsBC3Height`: **`0x1c0ffff0`**
+(difficulty 16) on mainnet, testnet3, testnet4, and signet. No old-epoch retarget,
+candidate timestamp, testnet exception, or ASERT calculation can change F.
+For mainnet, with `F = 64400`:
 
 ```text
-elapsed = clamp(time(F-1) - time(F-2016), 1209600/4, 1209600*4)
-base = DecodeCompact(nBits(F-1))
-ordinary = min(floor(base * elapsed / 1209600), powLimit)
-scaled = min(powLimit, max(1, floor(ordinary * 800 * 64)))
-nBits(F) = EncodeCompact(scaled)
+height < F: historical BC3 rules
+height == F: 0x1c0ffff0
+height > F:
+    CalculateASERT(DecodeCompact(0x1c0ffff0), nPowTargetSpacing,
+                   time(parent) - time(branch block F-1),
+                   parent.height - F, powLimit, 172800).GetCompact()
 ```
 
-There is one compact rounding, after scaling. Intermediates use 512-bit unsigned
-arithmetic. The inherited mainnet limit remains
+F is the anchor block and its parent's timestamp is the reference time. The
+inherited mainnet limit remains
 `00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff`.
-The adjustment applies once, on each candidate branch at F; ordinary retargeting
-resumes afterward. The SHA3 fork's historical fixed target reset is unchanged.
-Testnet4 retains BIP94's epoch-first target selection. The height-only preliminary
-transition check remains permissive under minimum-difficulty rules because it
-does not receive that epoch-first target; contextual validation checks exact
-nBits using the full branch history.
+The integer calculation is pinned to Bitcoin Cash Node v29.2.0 commit
+`07576013c91ff4a3a74acd85f189c69121cdad1b`. Mainnet/testnet3/testnet4 use
+its original arithmetic. Only regtest and signet use wider intermediate targets
+because their inherited limits violate upstream's required headroom.
+The historical SHA3 reset and all pre-F retarget behavior are unchanged.
+After F, testnet3/testnet4 allow a minimum target after a delay greater than
+twice `nPowTargetSpacing`; the next timely block returns directly to absolute
+ASERT. Signet has no minimum-difficulty exception. Old epoch boundaries have
+no effect on ASERT. BIP94's separate timestamp checks and the miner's timestamp
+floor remain in force at their original boundaries.
 
 The retained mainnet limit still requires about 2^32 attempts per minimum-difficulty
-block. Hash-cost scaling cannot ease the target beyond that limit. Capacity and
-fixed-factor suitability require separate release review.
+block. ASERT cannot ease the target beyond that limit.
 
 ## Resource controls and mining
 
@@ -146,21 +153,25 @@ no new global CPU quota or aggregate admission counter: many peers and distinct
 valid inputs can still consume CPU and grow work-backed header storage. These
 controls do not change valid proof-of-work or replace contextual validation.
 
-Mainnet uses commitment period 500 with the existing 15,218-header redownload
-buffer. The upstream simulator, using BC3's historical minimum-chainwork height
-56,950 and its conservative 6 Gbit/s attack model, gives about 2.33e-7 accepted
-forged headers per attempt against a 2.05e-6 budget. This is model-based resource
-analysis, not a DoS immunity guarantee. Run `python3 test/util/check_bc3_presync.py`
-to reproduce the comparison with Bitcoin's original period 641.
+Presync and redownload independently retain their branch's F-1 timestamp and
+validate exact ASERT targets before counting work. Mainnet uses commitment
+period 250 with the existing 15,218-header redownload buffer. The
+[updated resource analysis](bc3/asert-headersync.md) replaces the historical
+minimum-chainwork-height assumption with a bound that grants no mining-cost
+credit. Run `python3 test/util/check_bc3_presync.py` to reproduce it.
 
 Internal nonce scanning bypasses the shared cache. Pools and miners must hash
 the full wrapper and serialized header, preserve bit 11 after F, and submit
 actual BC3Hash work. Share-difficulty conventions remain separate from network
 acceptance. Legacy miners, pools, explorers, and block-ID consumers need updates.
 
-Index loading rechecks mandatory version and target rules. An old-client datadir
-that followed an incompatible post-activation branch may require reindexing from
-valid chain data. Test upgrade and recovery with separate datadirs before release.
+Index loading checks stored hashes and proof of work, then rechecks mandatory
+version and exact branch-specific difficulty after linking ancestors. This also
+runs with `-reindex-chainstate`. An incompatible old-client header anywhere in
+the index requires full `-reindex`; the log identifies its height, hash, and
+status. Ordinary invalid block bodies still have valid admitted headers and do
+not prevent startup. Even a known-invalid incompatible header requires reindex,
+because `reconsiderblock` can clear failure flags without header admission.
 
 ## Reproducible checks
 
@@ -172,8 +183,8 @@ selectors, byte mutations, exact cache reuse, concurrency, eviction, and budgets
 `bc3_calibrate` compares complete BC3Hash against the upstream SHA3-256t primitive.
 The test suite includes activation/retarget vectors, network defaults, and genuine
 BC3Hash fork/reorg/mining tests on isolated loopback nodes.
-`python3 test/util/bc3_target_oracle.py` independently verifies both frozen target
-fixtures; `--write` regenerates them after an intentional consensus change.
+`python3 test/util/bc3_target_oracle.py` independently verifies the frozen ASERT
+target fixtures; `--write` regenerates them after an intentional consensus change.
 
 Current validation outcomes and remaining untested platforms or integration
 paths belong in the accompanying handoff reports. Frozen vectors and source

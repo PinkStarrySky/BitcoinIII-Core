@@ -117,11 +117,12 @@ struct Params {
     /** Synthetic regtest profiles; never enabled on public networks. */
     bool test_easy_mining{false};
     uint32_t test_initial_nbits{0};
-    /** Fixed offline difficulty factors. No runtime calibration. */
-    uint64_t BC3HashFactorNumerator{1};
-    uint64_t BC3HashFactorDenominator{800};
-    uint64_t BC3HashOccupancyNumerator{1};
-    uint64_t BC3HashOccupancyDenominator{64};
+    /** Fixed target at BC3Height; also the absolute ASERT reference target. */
+    uint32_t nBitsBC3Height{0x1c0ffff0};
+    /** ASERT half-life, in seconds (aserti3-2d). */
+    int64_t nASERTHalfLife{172800};
+    /** Regtest and signet need wider ASERT products (powLimit exceeds 224 bits). */
+    bool fASERTUseWideArithmetic{false};
     /** Don't warn about unknown BIP 9 activations below this height.
      * This prevents us from warning about the CSV and segwit activations. */
     int MinBIP9WarningHeight;

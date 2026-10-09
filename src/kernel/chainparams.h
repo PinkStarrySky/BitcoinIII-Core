@@ -163,7 +163,8 @@ public:
         std::unordered_map<Consensus::BuriedDeployment, int> activation_heights{};
         bool fastprune{false};
         bool easy_mining{false};
-        bool bc3_retarget_test{false};
+        bool bc3_retarget_test{false}; // Compatibility alias for bc3_asert_test.
+        bool bc3_asert_test{false};
         std::optional<int> bc3_height{};
         std::optional<int> sha3_height{};
         bool enforce_bip94{false};

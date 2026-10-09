@@ -741,8 +741,12 @@ static RPCHelpMan getblocktemplate()
             if (!DecodeHexBlk(block, dataval.get_str()))
                 throw JSONRPCError(RPC_DESERIALIZATION_ERROR, "Block decode failed");
 
-            uint256 hash = block.GetHash();
             LOCK(cs_main);
+            BlockValidationState header_state;
+            if (!chainman.CheckHeaderBeforeHash(block, header_state)) {
+                return BIP22ValidationResult(header_state);
+            }
+            uint256 hash = block.GetHash();
             const CBlockIndex* pindex = chainman.m_blockman.LookupBlockIndex(hash);
             if (pindex) {
                 if (pindex->IsValid(BLOCK_VALID_SCRIPTS))
@@ -1082,6 +1086,10 @@ static RPCHelpMan submitblock()
     ChainstateManager& chainman = EnsureAnyChainman(request.context);
     {
         LOCK(cs_main);
+        BlockValidationState header_state;
+        if (!chainman.CheckHeaderBeforeHash(block, header_state)) {
+            return BIP22ValidationResult(header_state);
+        }
         const CBlockIndex* pindex = chainman.m_blockman.LookupBlockIndex(block.hashPrevBlock);
         if (pindex) {
             chainman.UpdateUncommittedBlockStructures(block, pindex);

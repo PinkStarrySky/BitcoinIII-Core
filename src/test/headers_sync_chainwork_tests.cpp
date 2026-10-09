@@ -10,9 +10,12 @@
 #include <pow.h>
 #include <test/util/common.h>
 #include <test/util/setup_common.h>
+#include <util/time.h>
 #include <validation.h>
 
 #include <cstddef>
+#include <deque>
+#include <limits>
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
@@ -52,6 +55,14 @@ constexpr size_t REDOWNLOAD_BUFFER_SIZE{TARGET_BLOCKS - (MAX_HEADERS_RESULTS + 1
 constexpr size_t COMMITMENT_PERIOD{600}; // Somewhat close to mainnet.
 
 struct HeadersGeneratorSetup : public RegTestingSetup {
+    // These long-chain commitment tests intentionally exercise the legacy
+    // constant-target fixture. ASERT has separate branch-sensitive tests below.
+    const Consensus::Params consensus{[] {
+        auto params = Params().GetConsensus();
+        params.BC3Height = std::numeric_limits<int>::max();
+        params.SHA3Height = std::numeric_limits<int>::max();
+        return params;
+    }()};
     // The network genesis has difficulty one. This fixture needs a synthetic
     // starting header with two units of work, just like its generated headers.
     const CBlockHeader start_header{[] {
@@ -96,7 +107,7 @@ struct HeadersGeneratorSetup : public RegTestingSetup {
     HeadersSyncState CreateState()
     {
         return {/*id=*/0,
-                Params().GetConsensus(),
+                consensus,
                 HeadersSyncParams{
                     .commitment_period = COMMITMENT_PERIOD,
                     .redownload_buffer_size = REDOWNLOAD_BUFFER_SIZE,
@@ -264,6 +275,224 @@ BOOST_AUTO_TEST_CASE(too_little_work)
         /*exp_request_more=*/false,
         /*exp_headers_size=*/0, /*exp_pow_validated_prev=*/std::nullopt,
         /*exp_locator_hash=*/std::nullopt);
+}
+
+BOOST_AUTO_TEST_SUITE_END()
+
+namespace {
+struct ASERTHeaders {
+    std::vector<CBlockHeader> headers;
+    std::vector<uint256> hashes;
+    std::deque<CBlockIndex> index;
+
+    ASERTHeaders(const Consensus::Params& params, int reference_time_offset, int anchor_time_offset,
+                 int delayed_height = -1)
+    {
+        constexpr int COUNT{24};
+        headers.reserve(COUNT);
+        hashes.reserve(COUNT);
+        for (int height{0}; height < COUNT; ++height) {
+            CBlockHeader header;
+            header.nVersion = Consensus::ApplyPoWVersionBits(4, height, params);
+            header.nTime = 1'700'000'000 + height * params.nPowTargetSpacing;
+            if (delayed_height >= 0 && height >= delayed_height) header.nTime += params.nPowTargetSpacing * 3;
+            if (height == params.BC3Height - 1) header.nTime += reference_time_offset;
+            if (height == params.BC3Height) header.nTime += anchor_time_offset;
+            if (height) header.hashPrevBlock = hashes.back();
+            header.nBits = height ? GetNextWorkRequired(&index.back(), &header, params)
+                                 : UintToArith256(params.powLimit).GetCompact();
+            while (!CheckProofOfWork(header.GetHash(), header.nBits, params)) ++header.nNonce;
+            headers.push_back(header);
+            hashes.push_back(header.GetHash());
+            index.emplace_back(header);
+            index.back().phashBlock = &hashes.back();
+            index.back().nHeight = height;
+            if (height) index.back().pprev = &index[height - 1];
+            index.back().nChainWork = (height ? index[height - 1].nChainWork : arith_uint256{}) + GetBlockProof(header);
+            index.back().BuildSkip();
+        }
+    }
+};
+
+class ASERTSyncState : public HeadersSyncState {
+public:
+    ASERTSyncState(const Consensus::Params& params, const CBlockIndex& start, const arith_uint256& work,
+                   bool check_commitments = true)
+        : HeadersSyncState(0, params, HeadersSyncParams{.commitment_period = check_commitments ? 1U : 1000U,
+                                                       .redownload_buffer_size = 4}, start, work)
+    {
+        // A separate test deliberately changes branches on redownload while
+        // still supplying sufficient actual work. No commitment may mask an
+        // accidental reuse of the presync branch's ASERT reference timestamp.
+        if (!check_commitments) const_cast<size_t&>(m_commit_offset) = 999;
+    }
+};
+} // namespace
+
+BOOST_FIXTURE_TEST_SUITE(headers_sync_asert_tests, RegTestingSetup)
+
+BOOST_AUTO_TEST_CASE(branch_context_and_split_messages)
+{
+    auto params = Params().GetConsensus();
+    params.BC3Height = 5;
+    params.nBitsBC3Height = 0x2070ffff;
+    params.fPowNoRetargeting = false;
+    params.fPowAllowMinDifficultyBlocks = false;
+    params.fASERTUseWideArithmetic = true;
+    const ASERTHeaders first{params, 0, 0};
+    const ASERTHeaders other_reference{params, 86'400, 0};
+    const ASERTHeaders other_anchor{params, 0, 60'000};
+    BOOST_CHECK_EQUAL(first.hashes[4], other_anchor.hashes[4]);
+    BOOST_CHECK(first.hashes[5] != other_anchor.hashes[5]);
+    BOOST_CHECK(first.hashes[4] != other_reference.hashes[4]);
+    BOOST_CHECK(first.headers[6].nBits != other_reference.headers[6].nBits);
+    BOOST_CHECK(first.headers[6].nBits != other_anchor.headers[6].nBits);
+
+    // Start before F-1, at F-1, at F, and after F. Every message consists of
+    // one header, so activation and both sides of the anchor are split. The
+    // three branch contexts are advanced interleaved in each phase.
+    for (int start_height : {2, 4, 5, 8}) {
+        ASERTSyncState a{params, first.index[start_height], first.index.back().nChainWork};
+        ASERTSyncState b{params, other_reference.index[start_height], other_reference.index.back().nChainWork};
+        ASERTSyncState c{params, other_anchor.index[start_height], other_anchor.index.back().nChainWork};
+        for (int phase{0}; phase < 2; ++phase) {
+            size_t released_a{0}, released_b{0}, released_c{0};
+            for (size_t h = start_height + 1; h < first.headers.size(); ++h) {
+                const auto ra = a.ProcessNextHeaders({&first.headers[h], 1}, true);
+                const auto rb = b.ProcessNextHeaders({&other_reference.headers[h], 1}, true);
+                const auto rc = c.ProcessNextHeaders({&other_anchor.headers[h], 1}, true);
+                BOOST_REQUIRE(ra.success && rb.success && rc.success);
+                released_a += ra.pow_validated_headers.size();
+                released_b += rb.pow_validated_headers.size();
+                released_c += rc.pow_validated_headers.size();
+            }
+            BOOST_CHECK(a.GetState() == (phase ? State::FINAL : State::REDOWNLOAD));
+            BOOST_CHECK(b.GetState() == a.GetState());
+            BOOST_CHECK(c.GetState() == a.GetState());
+            BOOST_CHECK_EQUAL(released_a, phase ? first.headers.size() - start_height - 1 : 0);
+            BOOST_CHECK_EQUAL(released_b, released_a);
+            BOOST_CHECK_EQUAL(released_c, released_a);
+        }
+    }
+
+    // A redownload must rebuild F-1 from the headers it actually receives,
+    // even if the presync stage already learned another branch's F-1.
+    ASERTSyncState changed{params, first.index[2], first.index.back().nChainWork, false};
+    BOOST_REQUIRE(changed.ProcessNextHeaders(std::span{first.headers}.subspan(3), true).success);
+    BOOST_REQUIRE(changed.GetState() == State::REDOWNLOAD);
+    BOOST_REQUIRE(changed.ProcessNextHeaders(std::span{other_reference.headers}.subspan(3), true).success);
+    BOOST_CHECK(changed.GetState() == State::FINAL);
+}
+
+BOOST_AUTO_TEST_CASE(wrong_bits_with_valid_proof)
+{
+    auto params = Params().GetConsensus();
+    params.BC3Height = 5;
+    params.nBitsBC3Height = 0x2070ffff;
+    params.fPowNoRetargeting = false;
+    params.fPowAllowMinDifficultyBlocks = false;
+    params.fASERTUseWideArithmetic = true;
+    const ASERTHeaders chain{params, 86'400, 0};
+    // Wrong activation target and wrong post-activation target both have
+    // genuine BC3Hash PoW meeting the target they claim.
+    for (size_t bad_height : {5U, 6U, 9U}) {
+        CBlockHeader bad{chain.headers[bad_height]};
+        bad.nBits = UintToArith256(params.powLimit).GetCompact();
+        BOOST_REQUIRE(bad.nBits != chain.headers[bad_height].nBits);
+        while (!CheckProofOfWork(bad.GetHash(), bad.nBits, params)) ++bad.nNonce;
+        BOOST_REQUIRE(CheckProofOfWork(bad.GetHash(), bad.nBits, params));
+        for (bool redownload : {false, true}) {
+            ASERTSyncState state{params, chain.index[2], chain.index.back().nChainWork};
+            if (redownload) {
+                BOOST_REQUIRE(state.ProcessNextHeaders(std::span{chain.headers}.subspan(3), true).success);
+                BOOST_REQUIRE(state.GetState() == State::REDOWNLOAD);
+            }
+            BOOST_REQUIRE(state.ProcessNextHeaders(std::span{chain.headers}.subspan(3, bad_height - 3), true).success);
+            const auto result = state.ProcessNextHeaders({&bad, 1}, true);
+            BOOST_CHECK(!result.success);
+            BOOST_CHECK(result.pow_validated_headers.empty());
+            BOOST_CHECK(state.GetState() == State::FINAL);
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(network_exceptions_match_indexed_validation)
+{
+    for (bool no_retarget : {false, true}) {
+        for (bool min_difficulty : {false, true}) {
+            auto params = Params().GetConsensus();
+            params.BC3Height = 5;
+            params.nBitsBC3Height = 0x201fffff;
+            params.fPowNoRetargeting = no_retarget;
+            params.fPowAllowMinDifficultyBlocks = min_difficulty;
+            params.fASERTUseWideArithmetic = true;
+            // Delayed F still has the exact reset. Delayed F+1 may use the
+            // network exception; no-retarget mode takes priority over it.
+            const ASERTHeaders chain{params, 0, 0, 5};
+            BOOST_CHECK_EQUAL(chain.headers[5].nBits, params.nBitsBC3Height);
+            const ASERTHeaders delayed_next{params, 0, 0, 6};
+            if (no_retarget) {
+                BOOST_CHECK_EQUAL(delayed_next.headers[6].nBits, params.nBitsBC3Height);
+            } else if (min_difficulty) {
+                BOOST_CHECK_EQUAL(delayed_next.headers[6].nBits, UintToArith256(params.powLimit).GetCompact());
+                BOOST_CHECK(delayed_next.headers[7].nBits != delayed_next.headers[6].nBits);
+            }
+            for (const auto* branch : {&chain, &delayed_next}) {
+                ASERTSyncState state{params, branch->index[2], branch->index.back().nChainWork};
+                for (int phase{0}; phase < 2; ++phase) {
+                    const auto result = state.ProcessNextHeaders(std::span{branch->headers}.subspan(3), true);
+                    BOOST_REQUIRE(result.success);
+                    BOOST_CHECK(state.GetState() == (phase ? State::FINAL : State::REDOWNLOAD));
+                }
+            }
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(wrong_hash_selector_does_not_contribute_work)
+{
+    auto params = Params().GetConsensus();
+    params.BC3Height = 5;
+    params.nBitsBC3Height = 0x2070ffff;
+    const ASERTHeaders chain{params, 0, 0};
+    CBlockHeader bad{chain.headers[5]};
+    bad.nVersion &= ~static_cast<int32_t>(BC3_VBIT);
+    while (!CheckProofOfWork(bad.GetHash(), bad.nBits, params)) ++bad.nNonce;
+    for (bool redownload : {false, true}) {
+        ASERTSyncState state{params, chain.index[4], chain.index.back().nChainWork};
+        if (redownload) BOOST_REQUIRE(state.ProcessNextHeaders(std::span{chain.headers}.subspan(5), true).success);
+        BOOST_CHECK(!state.ProcessNextHeaders({&bad, 1}, true).success);
+        BOOST_CHECK(state.GetState() == State::FINAL);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(asert_commitment_memory_cap)
+{
+    auto params = Params().GetConsensus();
+    params.BC3Height = 5;
+    params.nBitsBC3Height = 0x2070ffff;
+    params.fPowNoRetargeting = false;
+    params.fPowAllowMinDifficultyBlocks = false;
+    const ASERTHeaders chain{params, 0, 0};
+    // The MTP-derived limit is six headers per permitted second. Give this
+    // adversarial sync only one second of capacity and require unattainable
+    // work, so it must stop storing commitments on its seventh header. These
+    // headers have correct ASERT and actual PoW; their timestamps deliberately
+    // cannot all fit into the allowed interval at this artificial mock time.
+    SetMockTime(chain.index[2].GetMedianTimePast() - MAX_FUTURE_BLOCK_TIME + 1);
+    ASERTSyncState state{params, chain.index[2], chain.index.back().nChainWork + 1};
+    for (size_t height{3}; height < 9; ++height) {
+        const auto result = state.ProcessNextHeaders({&chain.headers[height], 1}, true);
+        BOOST_REQUIRE(result.success);
+        BOOST_CHECK(result.pow_validated_headers.empty());
+        BOOST_CHECK(state.GetState() == State::PRESYNC);
+    }
+    const auto work = state.GetPresyncWork();
+    const auto result = state.ProcessNextHeaders({&chain.headers[9], 1}, true);
+    BOOST_CHECK(!result.success);
+    BOOST_CHECK(result.pow_validated_headers.empty());
+    BOOST_CHECK(state.GetState() == State::FINAL);
+    BOOST_CHECK(state.GetPresyncWork() == work);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

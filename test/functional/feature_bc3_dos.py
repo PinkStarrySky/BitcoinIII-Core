@@ -10,6 +10,7 @@ from pathlib import Path
 import statistics
 import sys
 import time
+from test_framework.bc3 import asert_bits
 from test_framework.blocktools import create_block, create_coinbase
 from test_framework.messages import CBlockHeader, HeaderAndShortIDs, msg_block, msg_blocktxn, msg_cmpctblock, msg_headers, uint256_from_compact
 from test_framework.p2p import P2PInterface, p2p_lock
@@ -44,9 +45,12 @@ class BC3DoSTest(BitcoinTestFramework):
         # so disk/log measurements exercise the default production logging path.
         self.common = ['-testactivationheight=sha3@144', '-testactivationheight=bc3@288',
                        '-maxconnections=32', '-checkblockindex=0', '-debug=0', '-loglevel=debug', '-logratelimit=1']
+        if self.options.asert:
+            self.common.append('-test=bc3asert')
         self.extra_args = [self.common + ['-bc3hashcache=0']]
 
     def add_options(self, parser):
+        parser.add_argument('--asert', action='store_true', help='Exercise real ASERT instead of explicit no-retarget mode')
         parser.add_argument(
             '--report', help='Destination for public aggregate measurements; defaults to the disposable test directory')
 
@@ -106,14 +110,28 @@ class BC3DoSTest(BitcoinTestFramework):
         node = self.nodes[0]
         tip = node.getblockheader(node.getbestblockhash())
         previous = int(tip['hash'], 16)
+        if self.options.asert:
+            reference_time = node.getblockheader(node.getblockhash(287))['time']
+            # Advance only this isolated node's clock so variable-difficulty
+            # header chains stay mineable and their timestamps are not future.
+            mocktime = tip['time'] + 601 * (count + 1)
+            node.setmocktime(mocktime)
+            # Preserve the synthetic clock through this test's restarts.
+            self.common = [arg for arg in self.common if not arg.startswith('-mocktime=')]
+            self.common.append(f'-mocktime={mocktime}')
         result = []
         for i in range(count):
             header = CBlockHeader()
             header.nVersion = 0x20000800
             header.hashPrevBlock = previous
             header.hashMerkleRoot = (salt << 64) + i + 1
-            header.nTime = tip['time'] + 1 + i // 6
-            header.nBits = 0x207fffff
+            if self.options.asert:
+                header.nTime = tip['time'] + 601 * (i + 1)
+                parent_time = result[-1].nTime if result else tip['time']
+                header.nBits = asert_bits(0x2070ffff, parent_time, tip['height'] + i, reference_time, 288)
+            else:
+                header.nTime = tip['time'] + 1 + i // 6
+                header.nBits = 0x207fffff
 
             while header.hash_int > uint256_from_compact(header.nBits):
                 header.nNonce += 1
@@ -150,6 +168,12 @@ class BC3DoSTest(BitcoinTestFramework):
                              create_coinbase(template['height']), template['curtime'])
         block.nVersion = template['version']
         block.nBits = int(template['bits'], 16)
+        if self.options.asert:
+            # Keep the honest chain near its ideal schedule. The later clock
+            # only accommodates the competing header chains; using it here
+            # would saturate the next round's target at powLimit.
+            parent = self.nodes[0].getblockheader(template['previousblockhash'])
+            block.nTime = max(template['mintime'], parent['time'] + 600)
         block.solve()
         return block
 

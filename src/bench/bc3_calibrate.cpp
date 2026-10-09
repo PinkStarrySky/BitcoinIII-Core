@@ -1,7 +1,6 @@
 // Benchmark the actual historical Core SHA3-256 implementation against the
 // current BC3Hash wrapper. This program is a build/test tool, not node code.
 #include <bc3/bc3.hpp>
-#include <consensus/params.h>
 #include <crypto/sha3.h>
 #include <time.h>
 
@@ -70,10 +69,6 @@ int main(int argc, char** argv)
         return result;
     }, 200000);
     const auto current = measure("BC3Hash", [](const auto& bytes) { return bc3::bc3hash(bytes.data(), bytes.size()); }, 1000);
-    const Consensus::Params params{};
-    const double occupancy_inverse = double(params.BC3HashOccupancyDenominator) / params.BC3HashOccupancyNumerator;
-    const double consensus_multiplier = double(params.BC3HashFactorDenominator) / params.BC3HashFactorNumerator * occupancy_inverse;
     std::cout << std::setprecision(12) << "Measured hash-cost ratio = " << old / current << "; slowdown = " << current / old
-              << "; illustrative measured target multiplier at occupancy " << params.BC3HashOccupancyNumerator << '/' << params.BC3HashOccupancyDenominator
-              << " = " << occupancy_inverse * current / old << "; fixed consensus target multiplier = " << consensus_multiplier << '\n';
+              << "; measurement only: activation uses a fixed target followed by ASERT" << '\n';
 }

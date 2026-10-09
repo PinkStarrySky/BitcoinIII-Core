@@ -4274,6 +4274,13 @@ bool ChainstateManager::CheckHeaderBeforeHash(const CBlockHeader& header, BlockV
     if (header.GetBlockTime() <= parent->GetMedianTimePast()) {
         return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "time-too-old", "block's timestamp is too early");
     }
+    // BIP94 is an independent, immutable timestamp rule even after ASERT
+    // replaces epoch retargeting. Reject it before expensive hashing too.
+    if (GetConsensus().enforce_BIP94 &&
+        (parent->nHeight + 1) % GetConsensus().DifficultyAdjustmentInterval() == 0 &&
+        header.GetBlockTime() < parent->GetBlockTime() - MAX_TIMEWARP) {
+        return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "time-timewarp-attack", "block's timestamp is too early on diff adjustment block");
+    }
     return true;
 }
 
@@ -4507,9 +4514,10 @@ bool ChainstateManager::ProcessNewBlock(const std::shared_ptr<const CBlock>& blo
         // Skipping AcceptBlock() for CheckBlock() failures means that we will never mark a block as invalid if
         // CheckBlock() fails.  This is protective against consensus failure if there are any unknown forms of block
         // malleability that cause CheckBlock() to fail; see e.g. CVE-2012-2459 and
-        // https://lists.linuxfoundation.org/pipermail/bitcoin-dev/2019-February/016697.html.  Because CheckBlock() is
-        // not very expensive, the anti-DoS benefits of caching failure (of a definitely-invalid block) are not substantial.
-        bool ret = CheckBlock(*block, state, GetConsensus());
+        // https://lists.linuxfoundation.org/pipermail/bitcoin-dev/2019-February/016697.html.
+        // BC3Hash is expensive. Reject immutable known-parent violations
+        // before checking its digest, including for non-P2P callers.
+        bool ret = CheckHeaderBeforeHash(*block, state) && CheckBlock(*block, state, GetConsensus());
         if (ret) {
             // Store to disk
             ret = AcceptBlock(block, state, &pindex, force_processing, nullptr, new_block, min_pow_checked);

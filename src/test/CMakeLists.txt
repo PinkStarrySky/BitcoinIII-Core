@@ -15,6 +15,7 @@ add_executable(test_bitcoin
   base32_tests.cpp
   base58_tests.cpp
   base64_tests.cpp
+  asert_tests.cpp
   bc3_tests.cpp
   bech32_tests.cpp
   bip32_tests.cpp

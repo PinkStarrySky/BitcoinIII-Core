@@ -115,8 +115,13 @@ class BC3ServicesTest(BitcoinTestFramework):
         self.rpc_timeout = 120
         self.wallet_names = [False, False]
         common = ['-testactivationheight=sha3@144', '-testactivationheight=bc3@288']
+        if self.options.asert:
+            common.append('-test=bc3asert')
         self.extra_args = [common + ['-bc3hashmode=compact', '-bc3hashcache=0'],
                            common + ['-bc3hashmode=fast', '-bc3hashcache=1']]
+
+    def add_options(self, parser):
+        parser.add_argument('--asert', action='store_true', help='Exercise the real ASERT test profile')
 
     def skip_test_if_missing_module(self):
         self.skip_if_no_wallet()

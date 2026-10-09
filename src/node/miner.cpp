@@ -404,10 +404,11 @@ std::unique_ptr<CBlockTemplate> WaitAndCreateNewBlock(ChainstateManager& chainma
         // Must release m_tip_block_mutex before locking cs_main, to avoid deadlocks.
         LOCK(::cs_main);
 
-        // On test networks return a minimum difficulty block after 20 minutes
+        // On test networks refresh after the minimum-difficulty delay. The
+        // assembler still applies the fixed activation/no-retarget priority.
         if (!tip_changed && allow_min_difficulty) {
             const NodeClock::time_point tip_time{std::chrono::seconds{chainman.ActiveChain().Tip()->GetBlockTime()}};
-            if (now > tip_time + 20min) {
+            if (now > tip_time + std::chrono::seconds{2 * chainman.GetConsensus().nPowTargetSpacing}) {
                 tip_changed = true;
             }
         }

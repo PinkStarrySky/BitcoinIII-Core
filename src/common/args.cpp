@@ -744,7 +744,8 @@ const std::vector<std::string> TEST_OPTIONS_DOC{
     "addrman (use deterministic addrman)",
     "reindex_after_failure_noninteractive_yes (When asked for a reindex after failure interactively, simulate as-if answered with 'yes')",
     "bip94 (enforce BIP94 consensus rules)",
-    "bc3retarget (regtest only: real retargeting with a mineable, nonsaturating BC3 fork)",
+    "bc3asert (regtest only: mineable fixed BC3 reset and real ASERT; disables minimum-difficulty and no-retarget exceptions)",
+    "bc3retarget (alias for bc3asert)",
 };
 
 bool HasTestOption(const ArgsManager& args, const std::string& test_option)

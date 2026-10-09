@@ -46,6 +46,7 @@ void ReadRegTestArgs(const ArgsManager& args, CChainParams::RegTestOptions& opti
     if (auto value = args.GetBoolArg("-fastprune")) options.fastprune = *value;
     if (HasTestOption(args, "bip94")) options.enforce_bip94 = true;
     if (HasTestOption(args, "bc3retarget")) options.bc3_retarget_test = true;
+    if (HasTestOption(args, "bc3asert")) options.bc3_asert_test = true;
 
     for (const std::string& arg : args.GetArgs("-testactivationheight")) {
         const auto found{arg.find('@')};

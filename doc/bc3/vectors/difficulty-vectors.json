@@ -1,632 +1,1298 @@
 [
   {
-    "bits": 440588980,
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": -88473000,
+    "height_diff": 0,
+    "expected_target": "0000000000000000000000000000000000000000000000000000000000000001",
+    "expected_bits": "01010000"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": -172200,
+    "height_diff": 0,
+    "expected_target": "0000000007fff800000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c07fff8"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
     "elapsed": -1,
-    "expected": 470617783
+    "height_diff": 0,
+    "expected_target": "000000000ff62809c80000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ff628"
   },
   {
-    "bits": 440588980,
-    "elapsed": 0,
-    "expected": 470617783
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 599,
+    "height_diff": 0,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
   },
   {
-    "bits": 440588980,
-    "elapsed": 1,
-    "expected": 470617783
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 600,
+    "height_diff": 0,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
   },
   {
-    "bits": 440588980,
-    "elapsed": 302399,
-    "expected": 470617783
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 601,
+    "height_diff": 0,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
   },
   {
-    "bits": 440588980,
-    "elapsed": 302400,
-    "expected": 470617783
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1201,
+    "height_diff": 0,
+    "expected_target": "000000001009cff6200000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1009cf"
   },
   {
-    "bits": 440588980,
-    "elapsed": 302401,
-    "expected": 470617785
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 173400,
+    "height_diff": 0,
+    "expected_target": "000000001fffe000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1fffe0"
   },
   {
-    "bits": 440588980,
-    "elapsed": 604800,
-    "expected": 471473518
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 88474200,
+    "height_diff": 0,
+    "expected_target": "00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "expected_bits": "1d00ffff"
   },
   {
-    "bits": 440588980,
-    "elapsed": 1209600,
-    "expected": 473184988
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": -88472400,
+    "height_diff": 1,
+    "expected_target": "0000000000000000000000000000000000000000000000000000000000000001",
+    "expected_bits": "01010000"
   },
   {
-    "bits": 440588980,
-    "elapsed": 1209601,
-    "expected": 473184991
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": -171600,
+    "height_diff": 1,
+    "expected_target": "0000000007fff800000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c07fff8"
   },
   {
-    "bits": 440588980,
-    "elapsed": 1221945,
-    "expected": 473219922
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 599,
+    "height_diff": 1,
+    "expected_target": "000000000ff62809c80000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ff628"
   },
   {
-    "bits": 440588980,
-    "elapsed": 4838399,
-    "expected": 486592747
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1199,
+    "height_diff": 1,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
   },
   {
-    "bits": 440588980,
-    "elapsed": 4838400,
-    "expected": 486592747
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1200,
+    "height_diff": 1,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
   },
   {
-    "bits": 440588980,
-    "elapsed": 4838401,
-    "expected": 486592747
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1201,
+    "height_diff": 1,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
   },
   {
-    "bits": 440588980,
-    "elapsed": 10886400,
-    "expected": 486592747
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1801,
+    "height_diff": 1,
+    "expected_target": "000000001009cff6200000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1009cf"
   },
   {
-    "bits": 453068716,
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 174000,
+    "height_diff": 1,
+    "expected_target": "000000001fffe000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1fffe0"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 88474800,
+    "height_diff": 1,
+    "expected_target": "00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "expected_bits": "1d00ffff"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": -88406400,
+    "height_diff": 111,
+    "expected_target": "0000000000000000000000000000000000000000000000000000000000000001",
+    "expected_bits": "01010000"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": -105600,
+    "height_diff": 111,
+    "expected_target": "0000000007fff800000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c07fff8"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 66599,
+    "height_diff": 111,
+    "expected_target": "000000000ff62809c80000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ff628"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 67199,
+    "height_diff": 111,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 67200,
+    "height_diff": 111,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 67201,
+    "height_diff": 111,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 67801,
+    "height_diff": 111,
+    "expected_target": "000000001009cff6200000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1009cf"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 240000,
+    "height_diff": 111,
+    "expected_target": "000000001fffe000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1fffe0"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 88540800,
+    "height_diff": 111,
+    "expected_target": "00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "expected_bits": "1d00ffff"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": -88405800,
+    "height_diff": 112,
+    "expected_target": "0000000000000000000000000000000000000000000000000000000000000001",
+    "expected_bits": "01010000"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": -105000,
+    "height_diff": 112,
+    "expected_target": "0000000007fff800000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c07fff8"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 67199,
+    "height_diff": 112,
+    "expected_target": "000000000ff62809c80000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ff628"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 67799,
+    "height_diff": 112,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 67800,
+    "height_diff": 112,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 67801,
+    "height_diff": 112,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 68401,
+    "height_diff": 112,
+    "expected_target": "000000001009cff6200000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1009cf"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 240600,
+    "height_diff": 112,
+    "expected_target": "000000001fffe000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1fffe0"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 88541400,
+    "height_diff": 112,
+    "expected_target": "00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "expected_bits": "1d00ffff"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": -87263400,
+    "height_diff": 2016,
+    "expected_target": "0000000000000000000000000000000000000000000000000000000000000001",
+    "expected_bits": "01010000"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1037400,
+    "height_diff": 2016,
+    "expected_target": "0000000007fff800000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c07fff8"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1209599,
+    "height_diff": 2016,
+    "expected_target": "000000000ff62809c80000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ff628"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1210199,
+    "height_diff": 2016,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1210200,
+    "height_diff": 2016,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1210201,
+    "height_diff": 2016,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1210801,
+    "height_diff": 2016,
+    "expected_target": "000000001009cff6200000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1009cf"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1383000,
+    "height_diff": 2016,
+    "expected_target": "000000001fffe000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1fffe0"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 89683800,
+    "height_diff": 2016,
+    "expected_target": "00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "expected_bits": "1d00ffff"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": -44466600,
+    "height_diff": 73344,
+    "expected_target": "0000000000000000000000000000000000000000000000000000000000000001",
+    "expected_bits": "01010000"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 43834200,
+    "height_diff": 73344,
+    "expected_target": "0000000007fff800000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c07fff8"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 44006399,
+    "height_diff": 73344,
+    "expected_target": "000000000ff62809c80000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ff628"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 44006999,
+    "height_diff": 73344,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 44007000,
+    "height_diff": 73344,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 44007001,
+    "height_diff": 73344,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 44007601,
+    "height_diff": 73344,
+    "expected_target": "000000001009cff6200000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1009cf"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 44179800,
+    "height_diff": 73344,
+    "expected_target": "000000001fffe000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1fffe0"
+  },
+  {
+    "network": "main",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 132480600,
+    "height_diff": 73344,
+    "expected_target": "00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "expected_bits": "1d00ffff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": -88473000,
+    "height_diff": 0,
+    "expected_target": "0000000000000000000000000000000000000000000000000000000000000001",
+    "expected_bits": "01010000"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": -172200,
+    "height_diff": 0,
+    "expected_target": "387fff8000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "20387fff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
     "elapsed": -1,
-    "expected": 473956248
+    "height_diff": 0,
+    "expected_target": "70baea809c800000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070baea"
   },
   {
-    "bits": 453068716,
-    "elapsed": 0,
-    "expected": 473956248
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 599,
+    "height_diff": 0,
+    "expected_target": "70ffff0000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070ffff"
   },
   {
-    "bits": 453068716,
-    "elapsed": 1,
-    "expected": 473956248
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 600,
+    "height_diff": 0,
+    "expected_target": "70ffff0000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070ffff"
   },
   {
-    "bits": 453068716,
-    "elapsed": 302399,
-    "expected": 473956248
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 601,
+    "height_diff": 0,
+    "expected_target": "70ffff0000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070ffff"
   },
   {
-    "bits": 453068716,
-    "elapsed": 302400,
-    "expected": 473956248
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 1201,
+    "height_diff": 0,
+    "expected_target": "7145bcff62000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "207145bc"
   },
   {
-    "bits": 453068716,
-    "elapsed": 302401,
-    "expected": 473956261
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 173400,
+    "height_diff": 0,
+    "expected_target": "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "expected_bits": "207fffff"
   },
   {
-    "bits": 453068716,
-    "elapsed": 604800,
-    "expected": 478150448
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 88474200,
+    "height_diff": 0,
+    "expected_target": "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "expected_bits": "207fffff"
   },
   {
-    "bits": 453068716,
-    "elapsed": 1209600,
-    "expected": 486604798
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": -88472400,
+    "height_diff": 1,
+    "expected_target": "0000000000000000000000000000000000000000000000000000000000000001",
+    "expected_bits": "01010000"
   },
   {
-    "bits": 453068716,
-    "elapsed": 1209601,
-    "expected": 486604798
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": -171600,
+    "height_diff": 1,
+    "expected_target": "387fff8000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "20387fff"
   },
   {
-    "bits": 453068716,
-    "elapsed": 1221945,
-    "expected": 486604799
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 599,
+    "height_diff": 1,
+    "expected_target": "70baea809c800000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070baea"
   },
   {
-    "bits": 453068716,
-    "elapsed": 4838399,
-    "expected": 486604799
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 1199,
+    "height_diff": 1,
+    "expected_target": "70ffff0000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070ffff"
   },
   {
-    "bits": 453068716,
-    "elapsed": 4838400,
-    "expected": 486604799
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 1200,
+    "height_diff": 1,
+    "expected_target": "70ffff0000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070ffff"
   },
   {
-    "bits": 453068716,
-    "elapsed": 4838401,
-    "expected": 486604799
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 1201,
+    "height_diff": 1,
+    "expected_target": "70ffff0000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070ffff"
   },
   {
-    "bits": 453068716,
-    "elapsed": 10886400,
-    "expected": 486604799
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 1801,
+    "height_diff": 1,
+    "expected_target": "7145bcff62000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "207145bc"
   },
   {
-    "bits": 453068717,
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 174000,
+    "height_diff": 1,
+    "expected_target": "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "expected_bits": "207fffff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 88474800,
+    "height_diff": 1,
+    "expected_target": "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "expected_bits": "207fffff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": -88406400,
+    "height_diff": 111,
+    "expected_target": "0000000000000000000000000000000000000000000000000000000000000001",
+    "expected_bits": "01010000"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": -105600,
+    "height_diff": 111,
+    "expected_target": "387fff8000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "20387fff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 66599,
+    "height_diff": 111,
+    "expected_target": "70baea809c800000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070baea"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 67199,
+    "height_diff": 111,
+    "expected_target": "70ffff0000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070ffff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 67200,
+    "height_diff": 111,
+    "expected_target": "70ffff0000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070ffff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 67201,
+    "height_diff": 111,
+    "expected_target": "70ffff0000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070ffff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 67801,
+    "height_diff": 111,
+    "expected_target": "7145bcff62000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "207145bc"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 240000,
+    "height_diff": 111,
+    "expected_target": "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "expected_bits": "207fffff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 88540800,
+    "height_diff": 111,
+    "expected_target": "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "expected_bits": "207fffff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": -88405800,
+    "height_diff": 112,
+    "expected_target": "0000000000000000000000000000000000000000000000000000000000000001",
+    "expected_bits": "01010000"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": -105000,
+    "height_diff": 112,
+    "expected_target": "387fff8000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "20387fff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 67199,
+    "height_diff": 112,
+    "expected_target": "70baea809c800000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070baea"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 67799,
+    "height_diff": 112,
+    "expected_target": "70ffff0000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070ffff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 67800,
+    "height_diff": 112,
+    "expected_target": "70ffff0000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070ffff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 67801,
+    "height_diff": 112,
+    "expected_target": "70ffff0000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070ffff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 68401,
+    "height_diff": 112,
+    "expected_target": "7145bcff62000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "207145bc"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 240600,
+    "height_diff": 112,
+    "expected_target": "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "expected_bits": "207fffff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 88541400,
+    "height_diff": 112,
+    "expected_target": "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "expected_bits": "207fffff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": -87263400,
+    "height_diff": 2016,
+    "expected_target": "0000000000000000000000000000000000000000000000000000000000000001",
+    "expected_bits": "01010000"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 1037400,
+    "height_diff": 2016,
+    "expected_target": "387fff8000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "20387fff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 1209599,
+    "height_diff": 2016,
+    "expected_target": "70baea809c800000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070baea"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 1210199,
+    "height_diff": 2016,
+    "expected_target": "70ffff0000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070ffff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 1210200,
+    "height_diff": 2016,
+    "expected_target": "70ffff0000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070ffff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 1210201,
+    "height_diff": 2016,
+    "expected_target": "70ffff0000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070ffff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 1210801,
+    "height_diff": 2016,
+    "expected_target": "7145bcff62000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "207145bc"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 1383000,
+    "height_diff": 2016,
+    "expected_target": "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "expected_bits": "207fffff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 89683800,
+    "height_diff": 2016,
+    "expected_target": "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "expected_bits": "207fffff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": -44466600,
+    "height_diff": 73344,
+    "expected_target": "0000000000000000000000000000000000000000000000000000000000000001",
+    "expected_bits": "01010000"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 43834200,
+    "height_diff": 73344,
+    "expected_target": "387fff8000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "20387fff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 44006399,
+    "height_diff": 73344,
+    "expected_target": "70baea809c800000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070baea"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 44006999,
+    "height_diff": 73344,
+    "expected_target": "70ffff0000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070ffff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 44007000,
+    "height_diff": 73344,
+    "expected_target": "70ffff0000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070ffff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 44007001,
+    "height_diff": 73344,
+    "expected_target": "70ffff0000000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "2070ffff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 44007601,
+    "height_diff": 73344,
+    "expected_target": "7145bcff62000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "207145bc"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 44179800,
+    "height_diff": 73344,
+    "expected_target": "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "expected_bits": "207fffff"
+  },
+  {
+    "network": "regtest",
+    "reference_bits": "2070ffff",
+    "elapsed": 132480600,
+    "height_diff": 73344,
+    "expected_target": "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "expected_bits": "207fffff"
+  },
+  {
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": -88473000,
+    "height_diff": 0,
+    "expected_target": "0000000000000000000000000000000000000000000000000000000000000001",
+    "expected_bits": "01010000"
+  },
+  {
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": -172200,
+    "height_diff": 0,
+    "expected_target": "0000000007fff800000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c07fff8"
+  },
+  {
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
     "elapsed": -1,
-    "expected": 473956298
+    "height_diff": 0,
+    "expected_target": "000000000ff62809c80000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ff628"
   },
   {
-    "bits": 453068717,
-    "elapsed": 0,
-    "expected": 473956298
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 599,
+    "height_diff": 0,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
   },
   {
-    "bits": 453068717,
-    "elapsed": 1,
-    "expected": 473956298
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 600,
+    "height_diff": 0,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
   },
   {
-    "bits": 453068717,
-    "elapsed": 302399,
-    "expected": 473956298
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 601,
+    "height_diff": 0,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
   },
   {
-    "bits": 453068717,
-    "elapsed": 302400,
-    "expected": 473956298
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1201,
+    "height_diff": 0,
+    "expected_target": "000000001009cff6200000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1009cf"
   },
   {
-    "bits": 453068717,
-    "elapsed": 302401,
-    "expected": 473956311
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 173400,
+    "height_diff": 0,
+    "expected_target": "000000001fffe000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1fffe0"
   },
   {
-    "bits": 453068717,
-    "elapsed": 604800,
-    "expected": 478150548
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 88474200,
+    "height_diff": 0,
+    "expected_target": "00000377ae000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1e0377ae"
   },
   {
-    "bits": 453068717,
-    "elapsed": 1209600,
-    "expected": 486604799
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": -88472400,
+    "height_diff": 1,
+    "expected_target": "0000000000000000000000000000000000000000000000000000000000000001",
+    "expected_bits": "01010000"
   },
   {
-    "bits": 453068717,
-    "elapsed": 1209601,
-    "expected": 486604799
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": -171600,
+    "height_diff": 1,
+    "expected_target": "0000000007fff800000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c07fff8"
   },
   {
-    "bits": 453068717,
-    "elapsed": 1221945,
-    "expected": 486604799
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 599,
+    "height_diff": 1,
+    "expected_target": "000000000ff62809c80000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ff628"
   },
   {
-    "bits": 453068717,
-    "elapsed": 4838399,
-    "expected": 486604799
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1199,
+    "height_diff": 1,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
   },
   {
-    "bits": 453068717,
-    "elapsed": 4838400,
-    "expected": 486604799
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1200,
+    "height_diff": 1,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
   },
   {
-    "bits": 453068717,
-    "elapsed": 4838401,
-    "expected": 486604799
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1201,
+    "height_diff": 1,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
   },
   {
-    "bits": 453068717,
-    "elapsed": 10886400,
-    "expected": 486604799
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1801,
+    "height_diff": 1,
+    "expected_target": "000000001009cff6200000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1009cf"
   },
   {
-    "bits": 453068718,
-    "elapsed": -1,
-    "expected": 473956348
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 174000,
+    "height_diff": 1,
+    "expected_target": "000000001fffe000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1fffe0"
   },
   {
-    "bits": 453068718,
-    "elapsed": 0,
-    "expected": 473956348
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 88474800,
+    "height_diff": 1,
+    "expected_target": "00000377ae000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1e0377ae"
   },
   {
-    "bits": 453068718,
-    "elapsed": 1,
-    "expected": 473956348
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": -88406400,
+    "height_diff": 111,
+    "expected_target": "0000000000000000000000000000000000000000000000000000000000000001",
+    "expected_bits": "01010000"
   },
   {
-    "bits": 453068718,
-    "elapsed": 302399,
-    "expected": 473956348
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": -105600,
+    "height_diff": 111,
+    "expected_target": "0000000007fff800000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c07fff8"
   },
   {
-    "bits": 453068718,
-    "elapsed": 302400,
-    "expected": 473956348
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 66599,
+    "height_diff": 111,
+    "expected_target": "000000000ff62809c80000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ff628"
   },
   {
-    "bits": 453068718,
-    "elapsed": 302401,
-    "expected": 473956361
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 67199,
+    "height_diff": 111,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
   },
   {
-    "bits": 453068718,
-    "elapsed": 604800,
-    "expected": 478150648
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 67200,
+    "height_diff": 111,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
   },
   {
-    "bits": 453068718,
-    "elapsed": 1209600,
-    "expected": 486604799
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 67201,
+    "height_diff": 111,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
   },
   {
-    "bits": 453068718,
-    "elapsed": 1209601,
-    "expected": 486604799
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 67801,
+    "height_diff": 111,
+    "expected_target": "000000001009cff6200000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1009cf"
   },
   {
-    "bits": 453068718,
-    "elapsed": 1221945,
-    "expected": 486604799
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 240000,
+    "height_diff": 111,
+    "expected_target": "000000001fffe000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1fffe0"
   },
   {
-    "bits": 453068718,
-    "elapsed": 4838399,
-    "expected": 486604799
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 88540800,
+    "height_diff": 111,
+    "expected_target": "00000377ae000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1e0377ae"
   },
   {
-    "bits": 453068718,
-    "elapsed": 4838400,
-    "expected": 486604799
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": -88405800,
+    "height_diff": 112,
+    "expected_target": "0000000000000000000000000000000000000000000000000000000000000001",
+    "expected_bits": "01010000"
   },
   {
-    "bits": 453068718,
-    "elapsed": 4838401,
-    "expected": 486604799
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": -105000,
+    "height_diff": 112,
+    "expected_target": "0000000007fff800000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c07fff8"
   },
   {
-    "bits": 453068718,
-    "elapsed": 10886400,
-    "expected": 486604799
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 67199,
+    "height_diff": 112,
+    "expected_target": "000000000ff62809c80000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ff628"
   },
   {
-    "bits": 453068719,
-    "elapsed": -1,
-    "expected": 473956398
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 67799,
+    "height_diff": 112,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
   },
   {
-    "bits": 453068719,
-    "elapsed": 0,
-    "expected": 473956398
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 67800,
+    "height_diff": 112,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
   },
   {
-    "bits": 453068719,
-    "elapsed": 1,
-    "expected": 473956398
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 67801,
+    "height_diff": 112,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
   },
   {
-    "bits": 453068719,
-    "elapsed": 302399,
-    "expected": 473956398
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 68401,
+    "height_diff": 112,
+    "expected_target": "000000001009cff6200000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1009cf"
   },
   {
-    "bits": 453068719,
-    "elapsed": 302400,
-    "expected": 473956398
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 240600,
+    "height_diff": 112,
+    "expected_target": "000000001fffe000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1fffe0"
   },
   {
-    "bits": 453068719,
-    "elapsed": 302401,
-    "expected": 473956411
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 88541400,
+    "height_diff": 112,
+    "expected_target": "00000377ae000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1e0377ae"
   },
   {
-    "bits": 453068719,
-    "elapsed": 604800,
-    "expected": 486572032
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": -87263400,
+    "height_diff": 2016,
+    "expected_target": "0000000000000000000000000000000000000000000000000000000000000001",
+    "expected_bits": "01010000"
   },
   {
-    "bits": 453068719,
-    "elapsed": 1209600,
-    "expected": 486604799
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1037400,
+    "height_diff": 2016,
+    "expected_target": "0000000007fff800000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c07fff8"
   },
   {
-    "bits": 453068719,
-    "elapsed": 1209601,
-    "expected": 486604799
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1209599,
+    "height_diff": 2016,
+    "expected_target": "000000000ff62809c80000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ff628"
   },
   {
-    "bits": 453068719,
-    "elapsed": 1221945,
-    "expected": 486604799
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1210199,
+    "height_diff": 2016,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
   },
   {
-    "bits": 453068719,
-    "elapsed": 4838399,
-    "expected": 486604799
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1210200,
+    "height_diff": 2016,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
   },
   {
-    "bits": 453068719,
-    "elapsed": 4838400,
-    "expected": 486604799
-  },
-  {
-    "bits": 453068719,
-    "elapsed": 4838401,
-    "expected": 486604799
-  },
-  {
-    "bits": 453068719,
-    "elapsed": 10886400,
-    "expected": 486604799
-  },
-  {
-    "bits": 470955094,
-    "elapsed": -1,
-    "expected": 486604799
-  },
-  {
-    "bits": 470955094,
-    "elapsed": 0,
-    "expected": 486604799
-  },
-  {
-    "bits": 470955094,
-    "elapsed": 1,
-    "expected": 486604799
-  },
-  {
-    "bits": 470955094,
-    "elapsed": 302399,
-    "expected": 486604799
-  },
-  {
-    "bits": 470955094,
-    "elapsed": 302400,
-    "expected": 486604799
-  },
-  {
-    "bits": 470955094,
-    "elapsed": 302401,
-    "expected": 486604799
-  },
-  {
-    "bits": 470955094,
-    "elapsed": 604800,
-    "expected": 486604799
-  },
-  {
-    "bits": 470955094,
-    "elapsed": 1209600,
-    "expected": 486604799
-  },
-  {
-    "bits": 470955094,
-    "elapsed": 1209601,
-    "expected": 486604799
-  },
-  {
-    "bits": 470955094,
-    "elapsed": 1221945,
-    "expected": 486604799
-  },
-  {
-    "bits": 470955094,
-    "elapsed": 4838399,
-    "expected": 486604799
-  },
-  {
-    "bits": 470955094,
-    "elapsed": 4838400,
-    "expected": 486604799
-  },
-  {
-    "bits": 470955094,
-    "elapsed": 4838401,
-    "expected": 486604799
-  },
-  {
-    "bits": 470955094,
-    "elapsed": 10886400,
-    "expected": 486604799
-  },
-  {
-    "bits": 486604799,
-    "elapsed": -1,
-    "expected": 486604799
-  },
-  {
-    "bits": 486604799,
-    "elapsed": 0,
-    "expected": 486604799
-  },
-  {
-    "bits": 486604799,
-    "elapsed": 1,
-    "expected": 486604799
-  },
-  {
-    "bits": 486604799,
-    "elapsed": 302399,
-    "expected": 486604799
-  },
-  {
-    "bits": 486604799,
-    "elapsed": 302400,
-    "expected": 486604799
-  },
-  {
-    "bits": 486604799,
-    "elapsed": 302401,
-    "expected": 486604799
-  },
-  {
-    "bits": 486604799,
-    "elapsed": 604800,
-    "expected": 486604799
-  },
-  {
-    "bits": 486604799,
-    "elapsed": 1209600,
-    "expected": 486604799
-  },
-  {
-    "bits": 486604799,
-    "elapsed": 1209601,
-    "expected": 486604799
-  },
-  {
-    "bits": 486604799,
-    "elapsed": 1221945,
-    "expected": 486604799
-  },
-  {
-    "bits": 486604799,
-    "elapsed": 4838399,
-    "expected": 486604799
-  },
-  {
-    "bits": 486604799,
-    "elapsed": 4838400,
-    "expected": 486604799
-  },
-  {
-    "bits": 486604799,
-    "elapsed": 4838401,
-    "expected": 486604799
-  },
-  {
-    "bits": 486604799,
-    "elapsed": 10886400,
-    "expected": 486604799
-  },
-  {
-    "bits": 50331649,
-    "elapsed": -1,
-    "expected": 16842752
-  },
-  {
-    "bits": 50331649,
-    "elapsed": 0,
-    "expected": 16842752
-  },
-  {
-    "bits": 50331649,
-    "elapsed": 1,
-    "expected": 16842752
-  },
-  {
-    "bits": 50331649,
-    "elapsed": 302399,
-    "expected": 16842752
-  },
-  {
-    "bits": 50331649,
-    "elapsed": 302400,
-    "expected": 16842752
-  },
-  {
-    "bits": 50331649,
-    "elapsed": 302401,
-    "expected": 16842752
-  },
-  {
-    "bits": 50331649,
-    "elapsed": 604800,
-    "expected": 16842752
-  },
-  {
-    "bits": 50331649,
-    "elapsed": 1209600,
-    "expected": 50382848
-  },
-  {
-    "bits": 50331649,
-    "elapsed": 1209601,
-    "expected": 50382848
-  },
-  {
-    "bits": 50331649,
-    "elapsed": 1221945,
-    "expected": 50382848
-  },
-  {
-    "bits": 50331649,
-    "elapsed": 4838399,
-    "expected": 50485248
-  },
-  {
-    "bits": 50331649,
-    "elapsed": 4838400,
-    "expected": 50536448
-  },
-  {
-    "bits": 50331649,
-    "elapsed": 4838401,
-    "expected": 50536448
-  },
-  {
-    "bits": 50331649,
-    "elapsed": 10886400,
-    "expected": 50536448
-  },
-  {
-    "bits": 50331651,
-    "elapsed": -1,
-    "expected": 16842752
-  },
-  {
-    "bits": 50331651,
-    "elapsed": 0,
-    "expected": 16842752
-  },
-  {
-    "bits": 50331651,
-    "elapsed": 1,
-    "expected": 16842752
-  },
-  {
-    "bits": 50331651,
-    "elapsed": 302399,
-    "expected": 16842752
-  },
-  {
-    "bits": 50331651,
-    "elapsed": 302400,
-    "expected": 16842752
-  },
-  {
-    "bits": 50331651,
-    "elapsed": 302401,
-    "expected": 16842752
-  },
-  {
-    "bits": 50331651,
-    "elapsed": 604800,
-    "expected": 50382848
-  },
-  {
-    "bits": 50331651,
-    "elapsed": 1209600,
-    "expected": 50485248
-  },
-  {
-    "bits": 50331651,
-    "elapsed": 1209601,
-    "expected": 50485248
-  },
-  {
-    "bits": 50331651,
-    "elapsed": 1221945,
-    "expected": 50485248
-  },
-  {
-    "bits": 50331651,
-    "elapsed": 4838399,
-    "expected": 50894848
-  },
-  {
-    "bits": 50331651,
-    "elapsed": 4838400,
-    "expected": 50946048
-  },
-  {
-    "bits": 50331651,
-    "elapsed": 4838401,
-    "expected": 50946048
-  },
-  {
-    "bits": 50331651,
-    "elapsed": 10886400,
-    "expected": 50946048
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1210201,
+    "height_diff": 2016,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
+  },
+  {
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1210801,
+    "height_diff": 2016,
+    "expected_target": "000000001009cff6200000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1009cf"
+  },
+  {
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 1383000,
+    "height_diff": 2016,
+    "expected_target": "000000001fffe000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1fffe0"
+  },
+  {
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 89683800,
+    "height_diff": 2016,
+    "expected_target": "00000377ae000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1e0377ae"
+  },
+  {
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": -44466600,
+    "height_diff": 73344,
+    "expected_target": "0000000000000000000000000000000000000000000000000000000000000001",
+    "expected_bits": "01010000"
+  },
+  {
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 43834200,
+    "height_diff": 73344,
+    "expected_target": "0000000007fff800000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c07fff8"
+  },
+  {
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 44006399,
+    "height_diff": 73344,
+    "expected_target": "000000000ff62809c80000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ff628"
+  },
+  {
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 44006999,
+    "height_diff": 73344,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
+  },
+  {
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 44007000,
+    "height_diff": 73344,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
+  },
+  {
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 44007001,
+    "height_diff": 73344,
+    "expected_target": "000000000ffff000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c0ffff0"
+  },
+  {
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 44007601,
+    "height_diff": 73344,
+    "expected_target": "000000001009cff6200000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1009cf"
+  },
+  {
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 44179800,
+    "height_diff": 73344,
+    "expected_target": "000000001fffe000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1c1fffe0"
+  },
+  {
+    "network": "signet",
+    "reference_bits": "1c0ffff0",
+    "elapsed": 132480600,
+    "height_diff": 73344,
+    "expected_target": "00000377ae000000000000000000000000000000000000000000000000000000",
+    "expected_bits": "1e0377ae"
   }
 ]

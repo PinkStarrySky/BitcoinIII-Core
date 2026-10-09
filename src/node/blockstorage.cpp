@@ -130,13 +130,17 @@ bool BlockTreeDB::LoadBlockIndexGuts(const Consensus::Params& consensusParams, s
         if (pcursor->GetKey(key) && key.first == DB_BLOCK_INDEX) {
             CDiskBlockIndex diskindex;
             if (pcursor->GetValue(diskindex)) {
-                if (!DeriveTarget(diskindex.nBits, consensusParams.powLimit) ||
-                    !Consensus::ValidPoWVersion(diskindex.nVersion, diskindex.nHeight, consensusParams)) {
-                    LogError("%s: invalid target or PoW version in block index at height %d", __func__, diskindex.nHeight);
+                if (!DeriveTarget(diskindex.nBits, consensusParams.powLimit)) {
+                    LogError("%s: invalid target in block index at height %d; rebuild with -reindex", __func__, diskindex.nHeight);
+                    return false;
+                }
+                const uint256 block_hash{diskindex.ConstructBlockHash()};
+                if (block_hash != key.second) {
+                    LogError("%s: incompatible block hash in block index at height %d; rebuild with -reindex", __func__, diskindex.nHeight);
                     return false;
                 }
                 // Construct block index object
-                CBlockIndex* pindexNew = insertBlockIndex(diskindex.ConstructBlockHash());
+                CBlockIndex* pindexNew = insertBlockIndex(block_hash);
                 pindexNew->pprev          = insertBlockIndex(diskindex.hashPrev);
                 pindexNew->nHeight        = diskindex.nHeight;
                 pindexNew->nFile          = diskindex.nFile;
@@ -464,11 +468,16 @@ bool BlockManager::LoadBlockIndex(const std::optional<uint256>& snapshot_blockha
     CBlockIndex* previous_index{nullptr};
     for (CBlockIndex* pindex : vSortedByHeight) {
         if (m_interrupt) return false;
-        if (previous_index && pindex->nHeight > previous_index->nHeight + 1) {
+        if (previous_index && int64_t{pindex->nHeight} > int64_t{previous_index->nHeight} + 1) {
             LogError("%s: block index is non-contiguous, index of height %d missing\n", __func__, previous_index->nHeight + 1);
             return false;
         }
         previous_index = pindex;
+        if (pindex->pprev ? (pindex->nHeight <= 0 || pindex->pprev->nHeight != pindex->nHeight - 1) :
+            (pindex->nHeight != 0 || pindex->GetBlockHash() != GetConsensus().hashGenesisBlock)) {
+            LogError("%s: inconsistent block index ancestry at height %d; rebuild with -reindex", __func__, pindex->nHeight);
+            return false;
+        }
         pindex->nChainWork = (pindex->pprev ? pindex->pprev->nChainWork : 0) + GetBlockProof(*pindex);
         pindex->nTimeMax = (pindex->pprev ? std::max(pindex->pprev->nTimeMax, pindex->nTime) : pindex->nTime);
 
@@ -506,6 +515,21 @@ bool BlockManager::LoadBlockIndex(const std::optional<uint256>& snapshot_blockha
 
         if (pindex->pprev) {
             pindex->BuildSkip();
+        }
+
+        // Recheck header consensus before trusting persisted validation flags,
+        // also for -reindex-chainstate. Each reference belongs to this parent
+        // branch; height ordering has already populated its ancestor links.
+        // A failed block still has an admitted, consensus-valid header. Check
+        // these records too: reconsiderblock can clear failure flags without
+        // repeating header admission. Invalid block bodies therefore remain
+        // harmless, but incompatible old-software headers require reindexing,
+        // even on a branch already marked invalid.
+        const CBlockHeader header{pindex->GetBlockHeader()};
+        if (!Consensus::ValidPoWVersion(pindex->nVersion, pindex->nHeight, GetConsensus()) ||
+            (pindex->pprev && pindex->nBits != GetNextWorkRequired(pindex->pprev, &header, GetConsensus()))) {
+            LogError("%s: incompatible PoW version or difficulty in block index at height %d (%s, status=%u); rebuild with -reindex (including incompatible known-invalid branches)", __func__, pindex->nHeight, pindex->GetBlockHash().ToString(), pindex->nStatus);
+            return false;
         }
     }
 

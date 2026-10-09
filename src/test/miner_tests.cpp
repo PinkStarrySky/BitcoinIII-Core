@@ -78,6 +78,50 @@ struct MinerTestingSetup : public TestingSetup {
 
 BOOST_FIXTURE_TEST_SUITE(miner_tests, MinerTestingSetup)
 
+BOOST_AUTO_TEST_CASE(asert_template_time_updates_and_legacy_timestamp_floor)
+{
+    const auto params{CreateChainParams(*m_node.args, ChainType::MAIN)->GetConsensus()};
+    const int old_boundary = (params.BC3Height / params.DifficultyAdjustmentInterval() + 1) * params.DifficultyAdjustmentInterval();
+    std::vector<CBlockIndex> blocks(old_boundary - params.BC3Height + 12);
+    for (size_t i = 0; i < blocks.size(); ++i) {
+        auto& block = blocks[i];
+        block.nHeight = params.BC3Height - 11 + i;
+        block.pprev = i ? &blocks[i - 1] : nullptr;
+        block.nTime = 1'800'000'000 + i * params.nPowTargetSpacing;
+        CBlockHeader candidate;
+        candidate.nTime = block.nTime;
+        block.nBits = block.nHeight < params.BC3Height ? 0x1b0404cb : GetNextWorkRequired(block.pprev, &candidate, params);
+    }
+    for (const auto height : {params.BC3Height, params.BC3Height + 1, old_boundary}) {
+        const CBlockIndex* parent = &blocks[height - (params.BC3Height - 11) - 1];
+        CBlockHeader candidate;
+        candidate.nTime = parent->nTime + params.nPowTargetSpacing;
+        candidate.nBits = GetNextWorkRequired(parent, &candidate, params);
+        const auto expected = candidate.nBits;
+        if (height == params.BC3Height) BOOST_CHECK_EQUAL(expected, 0x1c0ffff0U);
+        SetMockTime(candidate.nTime + params.nASERTHalfLife);
+        BOOST_CHECK_GT(node::UpdateTime(&candidate, params, parent), 0);
+        BOOST_CHECK_EQUAL(candidate.nBits, expected);
+        BOOST_CHECK_EQUAL(GetNextWorkRequired(parent, &candidate, params), expected);
+    }
+    // The miner's old-boundary timewarp floor remains a timestamp constraint
+    // even though the difficulty algorithm has no epoch boundary after F.
+    auto& before_boundary = blocks[old_boundary - (params.BC3Height - 11) - 1];
+    before_boundary.nTime += 10000;
+    BOOST_CHECK_EQUAL(node::GetMinimumTime(&before_boundary, params.DifficultyAdjustmentInterval()),
+                      before_boundary.GetBlockTime() - MAX_TIMEWARP);
+
+    auto testnet{CreateChainParams(*m_node.args, ChainType::TESTNET4)->GetConsensus()};
+    const CBlockIndex* before_fork = &blocks[10];
+    CBlockHeader candidate;
+    candidate.nTime = before_fork->nTime + 1;
+    candidate.nBits = 0;
+    SetMockTime(before_fork->nTime + testnet.nASERTHalfLife);
+    node::UpdateTime(&candidate, testnet, before_fork);
+    BOOST_CHECK_EQUAL(candidate.nBits, testnet.nBitsBC3Height);
+    SetMockTime(0);
+}
+
 static CFeeRate blockMinFeeRate = CFeeRate(DEFAULT_BLOCK_MIN_TX_FEE);
 
 constexpr static struct {

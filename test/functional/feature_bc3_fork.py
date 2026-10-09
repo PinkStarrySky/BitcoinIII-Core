@@ -29,6 +29,8 @@ class BC3ForkTest(BitcoinTestFramework):
         template = node.getblocktemplate({'rules': ['segwit']})
         assert_equal(template['vbrequired'], mask)
         assert_equal(template['version'] & 0x1800, mask)
+        if mask == 0x800:
+            assert_equal(template['bits'], '207fffff')  # Fixed reset and explicit no-retarget profile.
         return template
 
     def reject_before_hash(self, header, reason):

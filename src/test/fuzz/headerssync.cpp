@@ -7,6 +7,7 @@
 #include <chainparams.h>
 #include <headerssync.h>
 #include <net_processing.h>
+#include <pow.h>
 #include <test/fuzz/fuzz.h>
 #include <test/fuzz/util.h>
 #include <test/util/setup_common.h>
@@ -28,15 +29,31 @@ static void initialize_headers_sync_state_fuzz()
 void MakeHeadersContinuous(
     const CBlockHeader& genesis_header,
     const std::vector<CBlockHeader>& all_headers,
-    std::vector<CBlockHeader>& new_headers)
+    std::vector<CBlockHeader>& new_headers,
+    const Consensus::Params& consensus, bool correct_asert)
 {
     Assume(!new_headers.empty());
 
     const CBlockHeader* prev_header{
         all_headers.empty() ? &genesis_header : &all_headers.back()};
 
+    size_t height = all_headers.size();
     for (auto& header : new_headers) {
+        ++height;
         header.hashPrevBlock = prev_header->GetHash();
+        if (correct_asert) {
+            header.nVersion = Consensus::ApplyPoWVersionBits(header.nVersion, height, consensus);
+            if (height >= static_cast<size_t>(consensus.BC3Height)) {
+                const auto reference_height = consensus.BC3Height - 1;
+                const CBlockHeader& reference = reference_height == 0 ? genesis_header
+                    : static_cast<size_t>(reference_height) <= all_headers.size() ? all_headers[reference_height - 1]
+                    : new_headers[reference_height - all_headers.size() - 1];
+                header.nBits = GetNextASERTWorkRequired(height - 1, prev_header->nTime, prev_header->nBits,
+                                                       header.nTime, reference.nTime, consensus);
+            } else {
+                header.nBits = prev_header->nBits;
+            }
+        }
 
         prev_header = &header;
     }
@@ -45,9 +62,9 @@ void MakeHeadersContinuous(
 class FuzzedHeadersSyncState : public HeadersSyncState
 {
 public:
-    FuzzedHeadersSyncState(const HeadersSyncParams& sync_params, const size_t commit_offset,
+    FuzzedHeadersSyncState(const Consensus::Params& consensus, const HeadersSyncParams& sync_params, const size_t commit_offset,
                            const CBlockIndex& chain_start, const arith_uint256& minimum_required_work)
-        : HeadersSyncState(/*id=*/0, Params().GetConsensus(), sync_params, chain_start, minimum_required_work)
+        : HeadersSyncState(/*id=*/0, consensus, sync_params, chain_start, minimum_required_work)
     {
         const_cast<size_t&>(m_commit_offset) = commit_offset;
     }
@@ -57,6 +74,12 @@ FUZZ_TARGET(headers_sync_state, .init = initialize_headers_sync_state_fuzz)
 {
     SeedRandomStateForTest(SeedRand::ZEROS);
     FuzzedDataProvider fuzzed_data_provider(buffer.data(), buffer.size());
+    auto consensus = Params().GetConsensus();
+    if (fuzzed_data_provider.ConsumeBool()) {
+        consensus.BC3Height = fuzzed_data_provider.ConsumeIntegralInRange<int>(1, 32);
+        consensus.fPowNoRetargeting = fuzzed_data_provider.ConsumeBool();
+        consensus.fPowAllowMinDifficultyBlocks = fuzzed_data_provider.ConsumeBool();
+    }
 
     CBlockHeader genesis_header{Params().GenesisBlock()};
     CBlockIndex start_index(genesis_header);
@@ -72,6 +95,7 @@ FUZZ_TARGET(headers_sync_state, .init = initialize_headers_sync_state_fuzz)
     };
     arith_uint256 min_work{UintToArith256(ConsumeUInt256(fuzzed_data_provider))};
     FuzzedHeadersSyncState headers_sync(
+        consensus,
         params,
         /*commit_offset=*/fuzzed_data_provider.ConsumeIntegralInRange<size_t>(0, params.commitment_period - 1),
         /*chain_start=*/start_index,
@@ -93,7 +117,8 @@ FUZZ_TARGET(headers_sync_state, .init = initialize_headers_sync_state_fuzz)
             if (!deser_headers || deser_headers->empty() || deser_headers->size() > MAX_HEADERS_RESULTS) return;
 
             if (fuzzed_data_provider.ConsumeBool()) {
-                MakeHeadersContinuous(genesis_header, all_headers, *deser_headers);
+                MakeHeadersContinuous(genesis_header, all_headers, *deser_headers, consensus,
+                                      fuzzed_data_provider.ConsumeBool());
             }
 
             headers.swap(*deser_headers);

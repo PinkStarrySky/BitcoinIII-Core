@@ -10,6 +10,8 @@
 #include <util/time.h>
 #include <util/vector.h>
 
+#include <limits>
+
 // Our memory analysis in headerssync-params.py assumes this many bytes for a
 // CompressedHeader (we should re-calculate parameters if we compress further).
 static_assert(sizeof(CompressedHeader) == 48);
@@ -30,6 +32,9 @@ HeadersSyncState::HeadersSyncState(NodeId id,
       m_last_header_received(m_chain_start.GetBlockHeader()),
       m_current_height(chain_start.nHeight)
 {
+    if (chain_start.nHeight >= consensus_params.BC3Height - 1) {
+        m_presync_reference_parent_time = chain_start.GetAncestor(consensus_params.BC3Height - 1)->GetBlockTime();
+    }
     // Estimate the number of blocks that could possibly exist on the peer's
     // chain *right now* using 6 blocks/second (fastest blockrate given the MTP
     // rule) times the number of seconds from the last allowed block until
@@ -59,6 +64,8 @@ void HeadersSyncState::Finalize()
     m_redownload_buffer_first_prev_hash.SetNull();
     m_process_all_remaining_headers = false;
     m_current_height = 0;
+    m_presync_reference_parent_time.reset();
+    m_redownload_reference_parent_time.reset();
 
     m_download_state = State::FINAL;
 }
@@ -169,10 +176,33 @@ bool HeadersSyncState::ValidateAndStoreHeadersCommitments(std::span<const CBlock
         m_redownload_buffer_first_prev_hash = m_chain_start.GetBlockHash();
         m_redownload_buffer_last_hash = m_chain_start.GetBlockHash();
         m_redownload_chain_work = m_chain_start.nChainWork;
+        m_redownload_last_time = m_chain_start.nTime;
+        m_redownload_last_bits = m_chain_start.nBits;
+        if (m_chain_start.nHeight >= m_consensus_params.BC3Height - 1) {
+            m_redownload_reference_parent_time = m_chain_start.GetAncestor(m_consensus_params.BC3Height - 1)->GetBlockTime();
+        }
         m_download_state = State::REDOWNLOAD;
         LogDebug(BCLog::NET, "Initial headers sync transition with peer=%d: reached sufficient work at height=%i, redownloading from height=%i\n", m_id, m_current_height, m_redownload_buffer_last_height);
     }
     return true;
+}
+
+bool HeadersSyncState::CheckDifficulty(const CBlockHeader& header, int64_t parent_height,
+                                      uint32_t parent_time, uint32_t parent_bits,
+                                      std::optional<int64_t> reference_parent_time) const
+{
+    // Indexed validation uses an int height. Refuse an unrepresentable chain
+    // before narrowing or adding one to a height controlled by our peer.
+    if (parent_height >= std::numeric_limits<int>::max()) return false;
+    const int next_height = parent_height + 1;
+    if (!Consensus::ValidPoWVersion(header.nVersion, next_height, m_consensus_params)) return false;
+    if (next_height < m_consensus_params.BC3Height) {
+        return PermittedDifficultyTransition(m_consensus_params, next_height, parent_bits, header.nBits);
+    }
+    if (!reference_parent_time) return false;
+    return header.nBits == GetNextASERTWorkRequired(parent_height, parent_time, parent_bits,
+                                                   header.GetBlockTime(), *reference_parent_time,
+                                                   m_consensus_params);
 }
 
 bool HeadersSyncState::ValidateAndProcessSingleHeader(const CBlockHeader& current)
@@ -180,15 +210,12 @@ bool HeadersSyncState::ValidateAndProcessSingleHeader(const CBlockHeader& curren
     Assume(m_download_state == State::PRESYNC);
     if (m_download_state != State::PRESYNC) return false;
 
-    int next_height = m_current_height + 1;
+    const int64_t next_height = m_current_height + 1;
 
-    // Verify that the difficulty isn't growing too fast; an adversary with
-    // limited hashing capability has a greater chance of producing a high
-    // work chain if they compress the work into as few blocks as possible,
-    // so don't let anyone give a chain that would violate the difficulty
-    // adjustment maximum.
-    if (!PermittedDifficultyTransition(m_consensus_params, next_height,
-                m_last_header_received.nBits, current.nBits)) {
+    // The height-only transition bound remains useful before F. From F onward
+    // ASERT requires exact validation against time and branch reference data.
+    if (!CheckDifficulty(current, m_current_height, m_last_header_received.nTime,
+                         m_last_header_received.nBits, m_presync_reference_parent_time)) {
         LogDebug(BCLog::NET, "Initial headers sync aborted with peer=%d: invalid difficulty transition at height=%i (presync phase)\n", m_id, next_height);
         return false;
     }
@@ -209,6 +236,9 @@ bool HeadersSyncState::ValidateAndProcessSingleHeader(const CBlockHeader& curren
     m_current_chain_work += GetBlockProof(current);
     m_last_header_received = current;
     m_current_height = next_height;
+    if (next_height == m_consensus_params.BC3Height - 1) {
+        m_presync_reference_parent_time = current.GetBlockTime();
+    }
 
     return true;
 }
@@ -227,16 +257,8 @@ bool HeadersSyncState::ValidateAndStoreRedownloadedHeader(const CBlockHeader& he
         return false;
     }
 
-    // Check that the difficulty adjustments are within our tolerance:
-    uint32_t previous_nBits{0};
-    if (!m_redownloaded_headers.empty()) {
-        previous_nBits = m_redownloaded_headers.back().nBits;
-    } else {
-        previous_nBits = m_chain_start.nBits;
-    }
-
-    if (!PermittedDifficultyTransition(m_consensus_params, next_height,
-                previous_nBits, header.nBits)) {
+    if (!CheckDifficulty(header, m_redownload_buffer_last_height, m_redownload_last_time,
+                         m_redownload_last_bits, m_redownload_reference_parent_time)) {
         LogDebug(BCLog::NET, "Initial headers sync aborted with peer=%d: invalid difficulty transition at height=%i (redownload phase)\n", m_id, next_height);
         return false;
     }
@@ -273,6 +295,11 @@ bool HeadersSyncState::ValidateAndStoreRedownloadedHeader(const CBlockHeader& he
     // Store this header for later processing.
     m_redownloaded_headers.emplace_back(header);
     m_redownload_buffer_last_height = next_height;
+    m_redownload_last_time = header.nTime;
+    m_redownload_last_bits = header.nBits;
+    if (next_height == m_consensus_params.BC3Height - 1) {
+        m_redownload_reference_parent_time = header.GetBlockTime();
+    }
     m_redownload_buffer_last_hash = m_bc3_redownload_memo.Compute(header);
 
     return true;

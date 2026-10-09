@@ -4,6 +4,7 @@
 
 #include <arith_uint256.h>
 #include <blockencodings.h>
+#include <chainparams.h>
 #include <net.h>
 #include <net_processing.h>
 #include <netmessagemaker.h>
@@ -21,6 +22,7 @@
 
 namespace {
 constexpr uint32_t FUZZ_MAX_HEADERS_RESULTS{16};
+constexpr uint32_t FUZZ_MAX_ROUNDS{100};
 
 class HeadersSyncSetup : public TestingSetup
 {
@@ -104,20 +106,20 @@ CBlockHeader ConsumeHeader(FuzzedDataProvider& fuzzed_data_provider, const uint2
 {
     CBlockHeader header;
     header.nNonce = 0;
-    // Either use the previous difficulty or let the fuzzer choose. The upper target in the
-    // range comes from the bits value of the genesis block, which is 0x1d00ffff. The lower
-    // target comes from the bits value of mainnet block 840000, which is 0x17034219.
-    // Calling lower_target.SetCompact(0x17034219) and upper_target.SetCompact(0x1d00ffff)
-    // should return the values below.
-    //
-    // RPC commands to verify:
-    // getblockheader 000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f
-    // getblockheader 0000000000000000000320283a032748cef8227873ff4872689bf23f1cda83a5
+    // Keep the entire generated chain below this network's minimum chainwork.
+    // Bitcoin's height-840000 target is much too difficult for the BC3 work
+    // threshold and would invalidate this harness's low-work-only invariant.
+    // Reserve a factor of two for compact-target rounding and the genesis.
     if (fuzzed_data_provider.ConsumeBool()) {
         header.nBits = prev_nbits;
     } else {
-        arith_uint256 lower_target = UintToArith256(uint256{"0000000000000000000342190000000000000000000000000000000000000000"});
-        arith_uint256 upper_target = UintToArith256(uint256{"00000000ffff0000000000000000000000000000000000000000000000000000"});
+        const auto& consensus = Params().GetConsensus();
+        const arith_uint256 work_budget = UintToArith256(consensus.nMinimumChainWork) /
+            (2 * (FUZZ_MAX_HEADERS_RESULTS * FUZZ_MAX_ROUNDS + 1));
+        assert(work_budget > 0);
+        const arith_uint256 lower_target = ~arith_uint256{0} / work_budget;
+        const arith_uint256 upper_target = UintToArith256(consensus.powLimit);
+        assert(lower_target <= upper_target);
         arith_uint256 target = ConsumeArithUInt256InRange(fuzzed_data_provider, lower_target, upper_target);
         header.nBits = target.GetCompact();
     }
@@ -189,7 +191,7 @@ FUZZ_TARGET(p2p_headers_presync, .init = initialize)
 
     std::vector<CBlockHeader> all_headers;
 
-    LIMITED_WHILE(fuzzed_data_provider.ConsumeBool(), 100)
+    LIMITED_WHILE(fuzzed_data_provider.ConsumeBool(), FUZZ_MAX_ROUNDS)
     {
         auto finalized_block = [&]() {
             CBlock block = ConsumeBlock(fuzzed_data_provider, base.GetHash(), base.nBits);
