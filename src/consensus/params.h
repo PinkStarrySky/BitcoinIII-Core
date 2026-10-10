@@ -121,7 +121,7 @@ struct Params {
     uint32_t nBitsBC3Height{0x1c0ffff0};
     /** ASERT half-life, in seconds (aserti9-2d). */
     int64_t nASERTHalfLife{172800};
-    /** Legacy dispatch flag; both ASERT entry points now support full-width targets. */
+    /** Use 512-bit ASERT target arithmetic only for signet and regtest. */
     bool fASERTUseWideArithmetic{false};
     /** Don't warn about unknown BIP 9 activations below this height.
      * This prevents us from warning about the CSV and segwit activations. */

@@ -114,8 +114,10 @@ F is the anchor block and its parent's timestamp is the reference time. The
 inherited mainnet limit remains
 `00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff`.
 The integer calculation uses the degree-9/Q31 aserti9-2d rules documented in
-[the ASERT specification](bc3/asert.md). All networks use widened intermediate
-targets, including regtest and signet whose inherited limits exceed 224 bits.
+[the ASERT specification](bc3/asert.md). Mainnet, testnet3 and testnet4 use
+primitive integer types and `arith_uint256`. Only regtest and signet use 512-bit
+intermediate targets because their inherited limits exceed 224 bits. Both
+backends implement identical rounding and clamping rules.
 The historical SHA3 reset and all pre-F retarget behavior are unchanged.
 After F, testnet3/testnet4 allow a minimum target after a delay greater than
 twice `nPowTargetSpacing`; the next timely block returns directly to absolute

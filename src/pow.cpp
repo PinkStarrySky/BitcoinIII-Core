@@ -96,6 +96,31 @@ uint32_t ASERTFractionalQuotient(uint64_t remainder, uint64_t denominator)
     }
     return result;
 }
+// Exponents outside this interval saturate for every supported target. Bounding
+// the exponent also keeps all subsequent shifts small and representable.
+constexpr int64_t ASERT_EXPONENT_LIMIT{int64_t{256} << 31};
+
+int64_t ASERTExponent(const int64_t spacing, const int64_t time_diff,
+                     const int64_t height_diff, const int64_t half_life) noexcept
+{
+    // Check caller preconditions before any potentially overflowing arithmetic.
+    Assert(spacing > 0 && half_life > 0);
+    Assert(height_diff >= 0 && height_diff < std::numeric_limits<int64_t>::max());
+    Assert(height_diff + 1 <= std::numeric_limits<int64_t>::max() / spacing);
+    const int64_t scheduled{spacing * (height_diff + 1)};
+    Assert(time_diff >= std::numeric_limits<int64_t>::min() + scheduled);
+    const int64_t delta{time_diff - scheduled};
+
+    // Exactly trunc(delta * 2^31 / half_life), including negative deltas.
+    // Divide before scaling so the signed product cannot overflow.
+    const int64_t whole{delta / half_life};
+    const int64_t remainder{delta % half_life};
+    if (whole >= 256) return ASERT_EXPONENT_LIMIT;
+    if (whole <= -256) return -ASERT_EXPONENT_LIMIT;
+    const uint64_t magnitude{static_cast<uint64_t>(remainder < 0 ? -remainder : remainder)};
+    const int64_t fraction{ASERTFractionalQuotient(magnitude, static_cast<uint64_t>(half_life))};
+    return whole * static_cast<int64_t>(ASERT_SCALE) + (remainder < 0 ? -fraction : fraction);
+}
 } // namespace
 
 arith_uint256 CalculateASERT(const arith_uint256& refTarget,
@@ -105,45 +130,29 @@ arith_uint256 CalculateASERT(const arith_uint256& refTarget,
                              const arith_uint256& powLimit,
                              const int64_t nHalfLife) noexcept
 {
-    // Caller preconditions are checked before any potentially overflowing
-    // arithmetic. Bad parameters are internal errors, never consensus targets.
     Assert(refTarget > 0 && refTarget <= powLimit);
-    Assert(nPowTargetSpacing > 0 && nHalfLife > 0);
-    Assert(nHeightDiff >= 0 && nHeightDiff < std::numeric_limits<int64_t>::max());
-    Assert(nHeightDiff + 1 <= std::numeric_limits<int64_t>::max() / nPowTargetSpacing);
-    const int64_t scheduled{nPowTargetSpacing * (nHeightDiff + 1)};
-    Assert(nTimeDiff >= std::numeric_limits<int64_t>::min() + scheduled);
-    const int64_t delta{nTimeDiff - scheduled};
-
-    // Exactly trunc(delta * 2^31 / halfLife), including negative deltas.
-    // Divide before scaling so the signed product cannot overflow.
-    const int64_t whole{delta / nHalfLife};
-    const int64_t remainder{delta % nHalfLife};
-    // For any 1 <= refTarget <= powLimit < 2^256 these exponents saturate,
-    // regardless of the fractional part. Check before narrowing any shifts.
-    if (whole >= 256) return powLimit;
-    if (whole <= -256) return arith_uint256{1};
-    const uint64_t magnitude{static_cast<uint64_t>(remainder < 0 ? -remainder : remainder)};
-    const int64_t fraction{ASERTFractionalQuotient(magnitude, static_cast<uint64_t>(nHalfLife))};
-    const int64_t exponent{whole * static_cast<int64_t>(ASERT_SCALE) + (remainder < 0 ? -fraction : fraction)};
-    // C++20 signed right shift floors; signed division above truncates to zero.
+    // Mainnet, testnet and testnet4 retain BCHN's target-headroom contract.
+    // Check even when an extreme exponent would otherwise return immediately.
+    Assert((powLimit >> 224) == 0);
+    const int64_t exponent{ASERTExponent(nPowTargetSpacing, nTimeDiff, nHeightDiff, nHalfLife)};
+    if (exponent >= ASERT_EXPONENT_LIMIT) return powLimit;
+    if (exponent <= -ASERT_EXPONENT_LIMIT) return arith_uint256{1};
+    // C++20 signed right shift floors; exponent division truncates to zero.
     const int64_t shifts{(exponent >> 31) - 31};
     const uint32_t frac{static_cast<uint32_t>(exponent) & 0x7fffffffU};
     const uint32_t factor{ASERTFractionalFactor(frac)};
 
-    // A full 256-bit target times a Q31 factor needs up to 288 bits. Retain
-    // those high bits even when powLimit >= 2^224 (including signet/regtest).
-    WideTarget next{Widen(refTarget) * factor};
-    const WideTarget limit{Widen(powLimit)};
+    // refTarget < 2^224 and factor < 2^32: the product fits in arith_uint256.
+    // This public-network path uses only primitive types and arith_uint256.
+    arith_uint256 next{refTarget * factor};
     if (shifts <= 0) {
         next >>= static_cast<unsigned>(-shifts);
     } else {
-        // Compare before shifting so neither overflow nor discarded bits can
-        // turn an excessive target into a small target.
-        if (next > (limit >> static_cast<unsigned>(shifts))) return powLimit;
+        // Compare before shifting to avoid wrapping the 256-bit result.
+        if (next > (powLimit >> static_cast<unsigned>(shifts))) return powLimit;
         next <<= static_cast<unsigned>(shifts);
     }
-    return Narrow(std::max(WideTarget{1}, std::min(next, limit)));
+    return std::max(arith_uint256{1}, std::min(next, powLimit));
 }
 
 arith_uint256 CalculateASERTWide(const arith_uint256& refTarget,
@@ -153,8 +162,25 @@ arith_uint256 CalculateASERTWide(const arith_uint256& refTarget,
                                  const arith_uint256& powLimit,
                                  const int64_t nHalfLife) noexcept
 {
-    // Retain the existing interface; both entry points support all target widths.
-    return CalculateASERT(refTarget, nPowTargetSpacing, nTimeDiff, nHeightDiff, powLimit, nHalfLife);
+    Assert(refTarget > 0 && refTarget <= powLimit);
+    const int64_t exponent{ASERTExponent(nPowTargetSpacing, nTimeDiff, nHeightDiff, nHalfLife)};
+    if (exponent >= ASERT_EXPONENT_LIMIT) return powLimit;
+    if (exponent <= -ASERT_EXPONENT_LIMIT) return arith_uint256{1};
+    const int64_t shifts{(exponent >> 31) - 31};
+    const uint32_t frac{static_cast<uint32_t>(exponent) & 0x7fffffffU};
+    const uint32_t factor{ASERTFractionalFactor(frac)};
+
+    // Signet and regtest limits need up to 288 bits for the target product.
+    // Only this backend uses Boost; exponent/factor rules remain shared.
+    WideTarget next{Widen(refTarget) * factor};
+    const WideTarget limit{Widen(powLimit)};
+    if (shifts <= 0) {
+        next >>= static_cast<unsigned>(-shifts);
+    } else {
+        if (next > (limit >> static_cast<unsigned>(shifts))) return powLimit;
+        next <<= static_cast<unsigned>(shifts);
+    }
+    return Narrow(std::max(WideTarget{1}, std::min(next, limit)));
 }
 
 uint32_t GetNextASERTWorkRequired(const int parent_height,

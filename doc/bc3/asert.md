@@ -50,10 +50,15 @@ The final target is `floor(reference_target * p * 2^(whole-31))`, clamped to
 precision and rounding steps are consensus rules; floating-point substitution
 or rounding only once at the end changes the result.
 
-Both `CalculateASERT` and the compatibility entry point `CalculateASERTWide`
-use the same arithmetic for all networks and support every nonzero 256-bit
-`powLimit`. A 512-bit intermediate preserves the up-to-288-bit target product;
-left shifts are checked against the limit before shifting and narrowing.
+Mainnet, testnet3 and testnet4 use `CalculateASERT`, which uses only primitive
+integer types and `arith_uint256`. Its required `powLimit < 2^224` headroom
+ensures the target times the less-than-2^32 Q31 factor fits in 256 bits. It does
+not call the Boost arithmetic backend. Signet and regtest select
+`CalculateASERTWide`, whose 512-bit intermediate preserves the up-to-288-bit
+product for every nonzero 256-bit `powLimit`. Both backends check left shifts
+against the limit before shifting, and share the same primitive exponent and
+polynomial calculations. Their results are identical throughout the narrow
+backend's supported range; this backend split changes no consensus targets.
 Exponent quotient/remainder decomposition avoids signed scaling overflow, and
 binary long division handles unusually large positive half-lives without a
 native 128-bit integer dependency. There is no new platform requirement.
@@ -62,6 +67,8 @@ Invalid internal caller parameters abort before dangerous arithmetic: the
 reference must be positive and no greater than the limit; spacing and half-life
 must be positive; height difference must be nonnegative and less than
 `INT64_MAX`; the scheduled interval and signed time error must fit `int64_t`.
+The narrow backend also rejects `powLimit >= 2^224`, even for exponents that
+would saturate, so unsupported limits cannot silently overflow.
 Extreme valid time errors saturate to the minimum target or limit. Header
 validation supplies bounded timestamps/heights and validated consensus
 parameters; malformed peer targets are rejected by the existing admission rules.
@@ -77,9 +84,9 @@ indexed start and the headers in that phase.
 
 | Network | Fixed target at F | After F | Arithmetic |
 |---|---|---|---|
-| main | `1c0ffff0` | ASERT | Q31, widened |
-| testnet3 | `1c0ffff0` | ASERT; delayed candidate gets powLimit | Q31, widened |
-| testnet4 | `1c0ffff0` | ASERT; delayed candidate gets powLimit | Q31, widened |
+| main | `1c0ffff0` | ASERT | Q31, arith_uint256 |
+| testnet3 | `1c0ffff0` | ASERT; delayed candidate gets powLimit | Q31, arith_uint256 |
+| testnet4 | `1c0ffff0` | ASERT; delayed candidate gets powLimit | Q31, arith_uint256 |
 | signet | `1c0ffff0` | ASERT; signet challenge still required | Q31, widened |
 | regtest default | `207fffff` | preserve parent's bits | unused in no-retarget mode |
 | regtest `bc3asert` | `2070ffff` | ASERT, no DAA exceptions | Q31, widened |

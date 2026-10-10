@@ -79,14 +79,46 @@ arith_uint256 CheckASERTOracle(const arith_uint256& reference, int64_t spacing, 
                              int64_t height, const arith_uint256& limit, int64_t half_life)
 {
     const auto expected{ASERTOracle(reference, spacing, time, height, limit, half_life)};
-    const auto actual{CalculateASERT(reference, spacing, time, height, limit, half_life)};
+    const auto actual{CalculateASERTWide(reference, spacing, time, height, limit, half_life)};
     BOOST_CHECK_MESSAGE(actual == expected,
                         strprintf("ref=%s limit=%s spacing=%d time=%d height=%d half=%d expected=%s actual=%s",
                                   reference.GetHex(), limit.GetHex(), spacing, time, height, half_life,
                                   expected.GetHex(), actual.GetHex()));
-    BOOST_CHECK(CalculateASERTWide(reference, spacing, time, height, limit, half_life) == expected);
+    if ((limit >> 224) == 0) {
+        const auto narrow{CalculateASERT(reference, spacing, time, height, limit, half_life)};
+        BOOST_CHECK_MESSAGE(narrow == expected,
+                            strprintf("narrow ref=%s limit=%s spacing=%d time=%d height=%d half=%d expected=%s actual=%s",
+                                      reference.GetHex(), limit.GetHex(), spacing, time, height, half_life,
+                                      expected.GetHex(), narrow.GetHex()));
+    }
     return actual;
 }
+
+#ifndef WIN32
+template <typename F>
+void CheckAssertAbort(F&& action)
+{
+    const pid_t child{fork()};
+    BOOST_REQUIRE(child >= 0);
+    if (child == 0) {
+        // Boost catches SIGABRT in the parent; restore normal abort handling
+        // here, and prevent death tests leaving core files.
+        std::signal(SIGABRT, SIG_DFL);
+        const rlimit no_core{0, 0};
+        if (setrlimit(RLIMIT_CORE, &no_core) != 0) _exit(2);
+        action();
+        _exit(0);
+    }
+    int status{0};
+    pid_t waited;
+    do {
+        waited = waitpid(child, &status, 0);
+    } while (waited == -1 && errno == EINTR);
+    BOOST_REQUIRE_EQUAL(waited, child);
+    BOOST_REQUIRE(WIFSIGNALED(status));
+    BOOST_CHECK_EQUAL(WTERMSIG(status), SIGABRT);
+}
+#endif
 
 } // namespace
 
@@ -246,19 +278,23 @@ BOOST_AUTO_TEST_CASE(calculate_asert_test) {
 // crossings at -1, 0 and +1 integer exponents, and check monotonicity throughout.
 BOOST_AUTO_TEST_CASE(two_day_second_grid)
 {
-    const arith_uint256 limit{~arith_uint256{0}};
-    const arith_uint256 reference{arith_uint256{1} << 224};
-    arith_uint256 previous{0};
-    for (int64_t delta{-172800}; delta <= 172800; ++delta) {
-        const auto result{CheckASERTOracle(reference, 600, 600 * 10001 + delta, 10000, limit, 172800)};
-        BOOST_CHECK(result >= previous);
-        previous = result;
+    // Exercise the entire grid with both the mainnet arithmetic and a target
+    // that requires the wide backend; neither grid is truncated by its limit.
+    for (const unsigned width : {224, 256}) {
+        const arith_uint256 limit{~arith_uint256{0} >> (256 - width)};
+        const arith_uint256 reference{arith_uint256{1} << (width - 3)};
+        arith_uint256 previous{0};
+        for (int64_t delta{-172800}; delta <= 172800; ++delta) {
+            const auto result{CheckASERTOracle(reference, 600, 600 * 10001 + delta, 10000, limit, 172800)};
+            BOOST_CHECK(result >= previous);
+            previous = result;
+        }
     }
 }
 
 BOOST_AUTO_TEST_CASE(q31_fractional_vectors_and_grid)
 {
-    const arith_uint256 limit{~arith_uint256{0}};
+    const arith_uint256 limit{(arith_uint256{1} << 224) - 1};
     const arith_uint256 reference{arith_uint256{1} << 31};
     constexpr int64_t SCALE{int64_t{1} << 31};
     // Frozen independently with Python integer arithmetic. Half-grid values
@@ -309,27 +345,47 @@ BOOST_AUTO_TEST_CASE(full_width_target_boundaries)
     }
 }
 
+BOOST_AUTO_TEST_CASE(narrow_product_and_shift_boundaries)
+{
+    const arith_uint256 limit{(arith_uint256{1} << 224) - 1};
+    constexpr int64_t SCALE{int64_t{1} << 31};
+    // At the largest narrow limit the Q31 product can occupy all 256 bits.
+    // Compare exact targets for both directions around each shift boundary,
+    // including left shifts that discard every bit or would wrap below limit.
+    for (const auto& reference : std::array<arith_uint256, 5>{arith_uint256{1}, arith_uint256{2},
+                                                            arith_uint256{1} << 223, limit - 1, limit}) {
+        for (const int64_t whole : {-257, -256, -255, -225, -224, -223, -33, -32, -31,
+                                    -1, 0, 1, 30, 31, 32, 223, 224, 225, 254, 255, 256, 257}) {
+            for (const int64_t fraction : {int64_t{0}, int64_t{1}, SCALE / 2 - 1, SCALE / 2, SCALE - 2, SCALE - 1}) {
+                CheckASERTOracle(reference, 1, 1 + whole * SCALE + fraction, 0, limit, SCALE);
+            }
+        }
+    }
+}
+
 BOOST_AUTO_TEST_CASE(int64_and_fractional_division_boundaries)
 {
     constexpr int64_t MIN{std::numeric_limits<int64_t>::min()};
     constexpr int64_t MAX{std::numeric_limits<int64_t>::max()};
-    const arith_uint256 limit{~arith_uint256{0}};
-    const arith_uint256 reference{limit >> 1};
     const std::array<int64_t, 13> halves{1, 2, 3, 65535, 65536, 65537, 172800,
                                         8589934591, 8589934592, 8589934593, 8589934594, int64_t{1} << 62, MAX};
-    for (const auto half : halves) {
-        for (const auto time : std::array<int64_t, 17>{MIN + 1, MIN + 2, -(int64_t{1} << 62), -8589934593,
-                                                      -8589934592, -8589934591, -1, 0, 1, 2, 8589934591,
-                                                      8589934592, 8589934593, 8589934594, int64_t{1} << 62, MAX - 1, MAX}) {
-            CheckASERTOracle(reference, 1, time, 0, limit, half);
+    for (const unsigned width : {224, 256}) {
+        const arith_uint256 limit{~arith_uint256{0} >> (256 - width)};
+        const arith_uint256 reference{limit >> 1};
+        for (const auto half : halves) {
+            for (const auto time : std::array<int64_t, 17>{MIN + 1, MIN + 2, -(int64_t{1} << 62), -8589934593,
+                                                          -8589934592, -8589934591, -1, 0, 1, 2, 8589934591,
+                                                          8589934592, 8589934593, 8589934594, int64_t{1} << 62, MAX - 1, MAX}) {
+                CheckASERTOracle(reference, 1, time, 0, limit, half);
+            }
+            // Largest valid scheduled product and exact INT64_MIN delta. These
+            // stay valid even though delta * 2^31 would overflow a signed int64_t.
+            CheckASERTOracle(reference, MAX, -1, 0, limit, half);
+            CheckASERTOracle(reference, MAX, MAX, 0, limit, half);
+            CheckASERTOracle(reference, 1, -1, MAX - 1, limit, half);
+            CheckASERTOracle(reference, 1, MAX, MAX - 1, limit, half);
+            CheckASERTOracle(reference, 2, MIN + MAX - 1, MAX / 2 - 1, limit, half);
         }
-        // Largest valid scheduled product and exact INT64_MIN delta. These
-        // stay valid even though delta * 2^31 would overflow a signed int64_t.
-        CheckASERTOracle(reference, MAX, -1, 0, limit, half);
-        CheckASERTOracle(reference, MAX, MAX, 0, limit, half);
-        CheckASERTOracle(reference, 1, -1, MAX - 1, limit, half);
-        CheckASERTOracle(reference, 1, MAX, MAX - 1, limit, half);
-        CheckASERTOracle(reference, 2, MIN + MAX - 1, MAX / 2 - 1, limit, half);
     }
 }
 
@@ -372,6 +428,7 @@ BOOST_AUTO_TEST_CASE(deterministic_random_oracle)
         int64_t time{static_cast<int64_t>(random() & MAX)};
         if (random() & 1) time = -time;
         CheckASERTOracle(reference, 1, time, 0, limit, half);
+        CheckASERTOracle(std::max<arith_uint256>(arith_uint256{1}, reference >> 32), 1, time, 0, limit >> 32, half);
     }
 }
 
@@ -392,25 +449,27 @@ BOOST_AUTO_TEST_CASE(invalid_parameters_abort)
     };
     for (const auto calculate : {&CalculateASERT, &CalculateASERTWide}) {
         for (const auto& v : invalid) {
-            const pid_t child{fork()};
-            BOOST_REQUIRE(child >= 0);
-            if (child == 0) {
-                // Boost catches SIGABRT in the parent; restore normal abort
-                // handling here, and prevent death tests leaving core files.
-                std::signal(SIGABRT, SIG_DFL);
-                const rlimit no_core{0, 0};
-                if (setrlimit(RLIMIT_CORE, &no_core) != 0) _exit(2);
+            CheckAssertAbort([&] {
                 calculate(arith_uint256{v.reference}, v.spacing, v.time, v.height, arith_uint256{v.limit}, v.half);
-                _exit(0);
+            });
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(narrow_rejects_wide_limits)
+{
+    const arith_uint256 two224{arith_uint256{1} << 224};
+    for (const auto& limit : std::array<arith_uint256, 4>{two224, two224 + 1,
+                                                         arith_uint256{1} << 255, ~arith_uint256{0}}) {
+        for (const auto& reference : {arith_uint256{1}, limit}) {
+            // Validate the narrow limit even when the exponent would return
+            // immediately with the minimum target or with powLimit.
+            for (const int64_t time : {-1000, 1, 1000}) {
+                CheckAssertAbort([&] {
+                    CalculateASERT(reference, 1, time, 0, limit, 1);
+                });
+                CheckASERTOracle(reference, 1, time, 0, limit, 1);
             }
-            int status{0};
-            pid_t waited;
-            do {
-                waited = waitpid(child, &status, 0);
-            } while (waited == -1 && errno == EINTR);
-            BOOST_REQUIRE_EQUAL(waited, child);
-            BOOST_REQUIRE(WIFSIGNALED(status));
-            BOOST_CHECK_EQUAL(WTERMSIG(status), SIGABRT);
         }
     }
 }
@@ -461,26 +520,26 @@ BOOST_AUTO_TEST_CASE(widened_255_bit_vectors)
     for (const auto& v : vectors) {
         const auto target{UintToArith256(*uint256::FromHex(v.reference))};
         const auto expected{UintToArith256(*uint256::FromHex(v.expected))};
-        BOOST_CHECK(CalculateASERT(target, params.nPowTargetSpacing, v.time, v.height,
-                                   limit, params.nASERTHalfLife) == expected);
         BOOST_CHECK(CalculateASERTWide(target, params.nPowTargetSpacing, v.time, v.height,
                                        limit, params.nASERTHalfLife) == expected);
     }
 }
 
-BOOST_AUTO_TEST_CASE(widened_network_limit_endpoints)
+BOOST_AUTO_TEST_CASE(network_arithmetic_selection_and_limit_endpoints)
 {
-    for (const auto network : {ChainType::SIGNET, ChainType::REGTEST}) {
+    for (const auto network : {ChainType::MAIN, ChainType::TESTNET, ChainType::TESTNET4, ChainType::SIGNET, ChainType::REGTEST}) {
         const auto params{CreateChainParams(*m_node.args, network)->GetConsensus()};
         const arith_uint256 limit{UintToArith256(params.powLimit)};
-        BOOST_REQUIRE(params.fASERTUseWideArithmetic);
-        BOOST_REQUIRE((limit >> 224) != 0);
-        BOOST_CHECK(CalculateASERTWide(limit, params.nPowTargetSpacing, params.nPowTargetSpacing,
-                                      0, limit, params.nASERTHalfLife) == limit);
-        BOOST_CHECK(CalculateASERTWide(limit, params.nPowTargetSpacing, params.nPowTargetSpacing - params.nASERTHalfLife,
-                                      0, limit, params.nASERTHalfLife) == limit >> 1);
-        BOOST_CHECK(CalculateASERTWide(limit, params.nPowTargetSpacing, params.nPowTargetSpacing + params.nASERTHalfLife,
-                                      0, limit, params.nASERTHalfLife) == limit);
+        const bool expect_wide{network == ChainType::SIGNET || network == ChainType::REGTEST};
+        BOOST_REQUIRE_EQUAL(params.fASERTUseWideArithmetic, expect_wide);
+        BOOST_REQUIRE_EQUAL((limit >> 224) != 0, expect_wide);
+        const auto calculate{params.fASERTUseWideArithmetic ? &CalculateASERTWide : &CalculateASERT};
+        BOOST_CHECK(calculate(limit, params.nPowTargetSpacing, params.nPowTargetSpacing,
+                              0, limit, params.nASERTHalfLife) == limit);
+        BOOST_CHECK(calculate(limit, params.nPowTargetSpacing, params.nPowTargetSpacing - params.nASERTHalfLife,
+                              0, limit, params.nASERTHalfLife) == limit >> 1);
+        BOOST_CHECK(calculate(limit, params.nPowTargetSpacing, params.nPowTargetSpacing + params.nASERTHalfLife,
+                              0, limit, params.nASERTHalfLife) == limit);
     }
 }
 

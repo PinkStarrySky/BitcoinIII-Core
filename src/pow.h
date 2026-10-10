@@ -31,7 +31,8 @@ unsigned int GetNextWorkRequired(const CBlockIndex* pindexLast, const CBlockHead
 unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nFirstBlockTime, const Consensus::Params&);
 
 /** Degree-9/Q31 aserti9-2d arithmetic, clamped to [1, powLimit].
- * Supports the full 256-bit target range. Aborts on invalid caller parameters:
+ * Uses primitive types and arith_uint256; requires powLimit < 2^224.
+ * Aborts on invalid caller parameters:
  * require 0 < refTarget <= powLimit, positive spacing and half-life, and
  * 0 <= heightDiff < INT64_MAX. Both spacing * (heightDiff + 1) and
  * timeDiff - spacing * (heightDiff + 1) must fit int64_t.
@@ -39,7 +40,10 @@ unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nF
 arith_uint256 CalculateASERT(const arith_uint256& refTarget, int64_t nPowTargetSpacing,
                             int64_t nTimeDiff, int64_t nHeightDiff,
                             const arith_uint256& powLimit, int64_t nHalfLife) noexcept;
-/** Compatibility entry point; identical to CalculateASERT at every target width. */
+/** Same degree-9/Q31 rules using 512-bit target intermediates for signet/regtest.
+ * Supports the full 256-bit target range. Same caller preconditions as
+ * CalculateASERT, except that powLimit need not be less than 2^224.
+ */
 arith_uint256 CalculateASERTWide(const arith_uint256& refTarget, int64_t nPowTargetSpacing,
                                 int64_t nTimeDiff, int64_t nHeightDiff,
                                 const arith_uint256& powLimit, int64_t nHalfLife) noexcept;
