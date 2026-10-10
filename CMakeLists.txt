@@ -29,9 +29,9 @@ get_directory_property(precious_variables CACHE_VARIABLES)
 set(CLIENT_NAME "BitcoinIII Core")
 set(CLIENT_VERSION_MAJOR 31)
 set(CLIENT_VERSION_MINOR 1)
-set(CLIENT_VERSION_BUILD 0)
+set(CLIENT_VERSION_BUILD 1)
 set(CLIENT_VERSION_RC 0)
-set(CLIENT_VERSION_IS_RELEASE "true")
+set(CLIENT_VERSION_IS_RELEASE "false")
 set(COPYRIGHT_YEAR "2026")
 
 # During the enabling of the CXX and CXXOBJ languages, we modify
@@ -53,7 +53,7 @@ set(CMAKE_TRY_COMPILE_PLATFORM_VARIABLES
 project(BitcoinIIICore
   VERSION ${CLIENT_VERSION_MAJOR}.${CLIENT_VERSION_MINOR}.${CLIENT_VERSION_BUILD}
   DESCRIPTION "BitcoinIII client software"
-  HOMEPAGE_URL "https://Bitcoin-III.org/"
+  HOMEPAGE_URL "https://bc3.network/"
   LANGUAGES NONE
 )
 
