@@ -3,9 +3,9 @@
 # Distributed under the MIT software license, see the accompanying file COPYING.
 """Independent unbounded-integer ASERT oracle and frozen-vector checker.
 
-BCHN aserti3-2d specification: v29.2.0 commit
-07576013c91ff4a3a74acd85f189c69121cdad1b. Polynomial constants are from its
-MIT-licensed implementation, copyright (c) 2017-2020 The Bitcoin developers.
+Degree-9/Q31 aserti9-2d: integer coefficients and per-multiply round-half-up
+are consensus rules. This oracle uses direct unbounded signed scaling/division,
+independent of the C++ quotient/remainder and fixed-width target paths.
 No node or fixed-width arithmetic implementation is invoked. Also verifies the
 33 independent full-width expectations compiled into asert_tests.cpp.
 """
@@ -35,14 +35,30 @@ def encode(value):
 
 
 def asert(reference, elapsed, height_diff, limit, spacing=SPACING, half_life=HALF_LIFE):
-    assert 0 < reference <= limit and height_diff >= 0
-    numerator = (elapsed - spacing * (height_diff + 1)) * 65536
+    if not (0 < reference <= limit < 1 << 256 and spacing > 0 and half_life > 0
+            and spacing < 1 << 63 and half_life < 1 << 63
+            and 0 <= height_diff < (1 << 63)-1 and -(1 << 63) <= elapsed < 1 << 63):
+        raise ValueError('Invalid ASERT parameters')
+    scheduled = spacing * (height_diff + 1)
+    delta = elapsed - scheduled
+    if scheduled >= 1 << 63 or delta < -(1 << 63):
+        raise ValueError('ASERT schedule or delta exceeds int64_t')
+    numerator = delta * (1 << 31)
     exponent = (1 if numerator >= 0 else -1) * (abs(numerator) // half_life)
-    whole, fraction = divmod(exponent, 65536)
-    multiplier = 65536 + (195766423245049 * fraction + 971821376 * fraction**2
-                          + 5127 * fraction**3 + 2**47) // 2**48
+    whole, fraction = divmod(exponent, 1 << 31)
+    if whole >= 256:
+        return limit
+    if whole < -256:
+        return 1
+    # Evaluate in descending coefficient order with explicit quotient/remainder
+    # rounding rather than fixed-width multiply/add/shift operations.
+    multiplier = 0
+    for coefficient in (308, 2640, 32990, 330624, 2863430, 20654757,
+                        119194168, 515882495, 1488522236, 2147483648):
+        quotient, remainder = divmod(multiplier * fraction, 1 << 31)
+        multiplier = coefficient + quotient + (remainder >= 1 << 30)
     product = reference * multiplier
-    target = product * 2**(whole-16) if whole >= 16 else product // 2**(16-whole) if whole > -512 else 0
+    target = product << (whole-31) if whole >= 31 else product >> (31-whole)
     return max(1, min(limit, target))
 
 

@@ -10,7 +10,7 @@ state and explicit phase logs prove that the two-stage path actually ran.
 import copy
 import os
 
-from test_framework.bc3 import asert_bits, bits_from_target, block_work, target_from_bits
+from test_framework.bc3 import asert_bits, bits_from_target, block_work, obsolete_asert_bits, target_from_bits
 from test_framework.messages import CBlockHeader, msg_headers
 from test_framework.p2p import P2PInterface
 from test_framework.test_framework import BitcoinTestFramework
@@ -120,7 +120,14 @@ class BC3ASERTPresyncTest(BitcoinTestFramework):
         wrong_headers = []
         for offset in [0, 1]:  # Check the fixed reset AND the first ASERT target.
             wrong = copy.deepcopy(headers[FORK - 1 + offset])
-            wrong.nBits -= 1
+            if offset == 0:
+                wrong.nBits -= 1
+            else:
+                # The obsolete cubic produces valid PoW but the wrong exact
+                # consensus target, in presync and in the second download.
+                wrong.nBits = obsolete_asert_bits(ANCHOR_BITS, headers[FORK - 1].nTime,
+                                                  FORK, headers[FORK - 2].nTime, FORK)
+                assert wrong.nBits != headers[FORK].nBits
             while wrong.hash_int > target_from_bits(wrong.nBits):
                 wrong.nNonce += 1
             assert wrong.hash_int <= target_from_bits(wrong.nBits)

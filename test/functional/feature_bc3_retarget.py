@@ -9,7 +9,7 @@ exceptions. All expected targets are calculated independently of templates.
 import copy
 import os
 
-from test_framework.bc3 import asert_bits, block_work
+from test_framework.bc3 import asert_bits, block_work, obsolete_asert_bits, target_from_bits
 from test_framework.blocktools import create_block, create_coinbase
 from test_framework.messages import CBlockHeader, HeaderAndShortIDs, msg_block, msg_cmpctblock, msg_headers
 from test_framework.p2p import P2PInterface
@@ -112,6 +112,44 @@ class BC3RetargetTest(BitcoinTestFramework):
         assert_equal(node.getbestblockhash(), valid.hash_hex)
         self.log.info('ASERT target and independent BIP94 timestamp minimum both enforced at height 288')
 
+    def test_fractional_boundaries(self):
+        """Use real proofs around negative/positive half-life and Q31 boundaries."""
+        node = self.nodes[0]
+        for height in range(1, FORK):
+            parent = node.getblockheader(node.getbestblockhash())
+            # A late F-1 leaves room above median time for negative residuals.
+            node.setmocktime(parent['time'] + (3 * 172800 if height == FORK - 1 else 600))
+            self.generatetodescriptor(node, 1, 'raw(51)', sync_fun=self.no_op)
+        anchor_parent = node.getblockheader(node.getbestblockhash())
+        node.setmocktime(anchor_parent['time'] + 3 * 172800)
+        assert target_from_bits(ANCHOR_BITS) >= 1 << 224
+        children = []
+        for residual in [-172801, -172800, -172799, -86401, -86400, -86399,
+                         -301, -300, -1, 0, 1, 7, 300, 86400, 172799, 172800, 172801]:
+            anchor = self.make_block(anchor_parent, anchor_parent['time'] + 600 + residual,
+                                     anchor_parent['time'])
+            parent = self.accept(anchor)
+            block = self.make_block(parent, parent['time'] + 600, anchor_parent['time'])
+            old_bits = obsolete_asert_bits(ANCHOR_BITS, parent['time'], FORK, anchor_parent['time'], FORK)
+            if old_bits != block.nBits:
+                self.reject_wrong_target(block, old_bits)
+            node.submitheader(CBlockHeader(block).serialize().hex())
+            children.append(self.accept(block))
+        assert_equal(int(children[1]['bits'], 16), 0x20387fff)  # Exactly one halving.
+        assert_equal(int(children[9]['bits'], 16), ANCHOR_BITS)  # Zero residual.
+        assert_equal(int(children[-1]['bits'], 16), INITIAL_BITS)  # powLimit clamp.
+        # Wide targets have coarse integer chainwork; several siblings tie.
+        # Extend the winner so restart/reindex has a unique most-work branch.
+        best = node.getblockheader(node.getbestblockhash())
+        winner = self.make_block(best, best['time'] + 600, anchor_parent['time'])
+        tip = self.accept(winner)['hash']
+        for flags in [[], ['-reindex-chainstate'], ['-reindex']]:
+            self.restart_node(0, self.extra_args[0] + flags)
+            assert_equal(node.getbestblockhash(), tip)
+            for child in children:
+                assert_equal(node.getblockheader(child['hash'])['bits'], child['bits'])
+        self.log.info('Wide Q31 boundary targets and all side branches survive restart and reindex')
+
     def run_test(self):
         node = self.nodes[0]
         genesis = node.getblockheader(node.getbestblockhash())
@@ -165,6 +203,9 @@ class BC3RetargetTest(BitcoinTestFramework):
                 other_bits = asert_bits(ANCHOR_BITS, other['time'], other['height'], other_parent['time'], FORK)
                 assert other_bits != block.nBits
                 self.reject_wrong_target(block, other_bits)
+                old_bits = obsolete_asert_bits(ANCHOR_BITS, main['time'], main['height'], anchor_parent['time'], FORK)
+                assert old_bits != block.nBits
+                self.reject_wrong_target(block, old_bits)
             # Header-only validation must agree with subsequent full blocks.
             node.submitheader(CBlockHeader(block).serialize().hex())
             main = self.accept(block)
@@ -184,7 +225,8 @@ class BC3RetargetTest(BitcoinTestFramework):
 
         self.log.info('Actual ASERT full/compact ingress, version rolling, and old epoch boundary')
         wrong = self.make_block(other, other['time'] + 300, other_parent['time'])
-        wrong.nBits -= 1
+        wrong.nBits = obsolete_asert_bits(ANCHOR_BITS, other['time'], other['height'], other_parent['time'], FORK)
+        assert wrong.nBits != asert_bits(ANCHOR_BITS, other['time'], other['height'], other_parent['time'], FORK)
         wrong.solve()
         compact = HeaderAndShortIDs()
         compact.initialize_from_block(wrong)
@@ -212,12 +254,15 @@ class BC3RetargetTest(BitcoinTestFramework):
         assert_equal(other['height'], 289)
         # Keep enough old, small blockfiles to exercise actual deletion, not
         # merely starting a node with its pruning configuration enabled.
+        reached_limit = False
         while other['height'] < 700:
             expected = asert_bits(ANCHOR_BITS, other['time'], other['height'], other_parent['time'], FORK)
             node.setmocktime(other['time'] + (172800 if other['height'] == 289 else 600))
             self.generatetodescriptor(node, 1, 'raw(51)', sync_fun=self.no_op)
             other = node.getblockheader(node.getbestblockhash())
             assert_equal(int(other['bits'], 16), expected)
+            reached_limit |= expected == INITIAL_BITS
+        assert reached_limit
         tip = other['hash']
         node.invalidateblock(shared_anchor.hash_hex)  # A stored known-invalid side branch must not break startup.
         for flags in [[], ['-reindex-chainstate'], ['-reindex'], ['-prune=1']]:

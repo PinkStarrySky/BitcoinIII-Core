@@ -2,8 +2,8 @@
 // Copyright (c) 2015-2026 The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
-// BCHN arithmetic vectors ported from src/test/pow_tests.cpp at commit
-// 07576013c91ff4a3a74acd85f189c69121cdad1b (v29.2.0).
+// Arithmetic vectors adapted from BCHN src/test/pow_tests.cpp at commit
+// 07576013c91ff4a3a74acd85f189c69121cdad1b (v29.2.0), updated for aserti9-2d.
 
 #include <arith_uint256.h>
 #include <chain.h>
@@ -14,9 +14,81 @@
 #include <tinyformat.h>
 
 #include <boost/test/unit_test.hpp>
+#include <boost/multiprecision/cpp_int.hpp>
 
+#include <algorithm>
 #include <array>
+#include <cstdint>
 #include <limits>
+#include <string>
+#include <utility>
+#include <vector>
+
+#ifndef WIN32
+#include <cerrno>
+#include <csignal>
+#include <sys/resource.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
+
+namespace {
+
+using boost::multiprecision::cpp_int;
+
+cpp_int BigTarget(const arith_uint256& target)
+{
+    return cpp_int{"0x" + target.GetHex()};
+}
+
+// Deliberately use unbounded integers and direct division of delta * 2^31.
+// This shares neither the production exponent decomposition/binary division
+// nor its fixed-width multiplication, overflow checks, or shift operations.
+arith_uint256 ASERTOracle(const arith_uint256& reference, int64_t spacing, int64_t time,
+                         int64_t height, const arith_uint256& limit, int64_t half_life)
+{
+    const cpp_int scale{cpp_int{1} << 31};
+    const cpp_int delta{cpp_int{time} - cpp_int{spacing} * (cpp_int{height} + 1)};
+    const cpp_int exponent{delta * scale / half_life}; // Truncate toward zero.
+    cpp_int whole{exponent / scale};
+    cpp_int fraction{exponent % scale};
+    if (fraction < 0) {
+        --whole;
+        fraction += scale;
+    }
+    if (whole >= 256) return limit;
+    if (whole < -256) return arith_uint256{1};
+    const std::array<uint32_t, 10> coefficients{
+        2147483648U, 1488522236U, 515882495U, 119194168U, 20654757U,
+        2863430U, 330624U, 32990U, 2640U, 308U,
+    };
+    cpp_int factor{0};
+    for (auto it = coefficients.rbegin(); it != coefficients.rend(); ++it) {
+        factor = *it + (factor * fraction + scale / 2) / scale;
+    }
+    cpp_int result{BigTarget(reference) * factor};
+    const int shift{whole.convert_to<int>() - 31};
+    if (shift < 0) result >>= -shift;
+    else result <<= shift;
+    if (result < 1) return arith_uint256{1};
+    if (result > BigTarget(limit)) return limit;
+    return UintToArith256(*uint256::FromUserHex(result.str(0, std::ios_base::hex)));
+}
+
+arith_uint256 CheckASERTOracle(const arith_uint256& reference, int64_t spacing, int64_t time,
+                             int64_t height, const arith_uint256& limit, int64_t half_life)
+{
+    const auto expected{ASERTOracle(reference, spacing, time, height, limit, half_life)};
+    const auto actual{CalculateASERT(reference, spacing, time, height, limit, half_life)};
+    BOOST_CHECK_MESSAGE(actual == expected,
+                        strprintf("ref=%s limit=%s spacing=%d time=%d height=%d half=%d expected=%s actual=%s",
+                                  reference.GetHex(), limit.GetHex(), spacing, time, height, half_life,
+                                  expected.GetHex(), actual.GetHex()));
+    BOOST_CHECK(CalculateASERTWide(reference, spacing, time, height, limit, half_life) == expected);
+    return actual;
+}
+
+} // namespace
 
 BOOST_FIXTURE_TEST_SUITE(asert_tests, BasicTestingSetup)
 
@@ -128,7 +200,7 @@ BOOST_AUTO_TEST_CASE(calculate_asert_test) {
     };
 
     // Define some named input argument values
-    const arith_uint256 SINGLE_300_TARGET{UintToArith256(uint256{"00000000ffb1ffffffffffffffffffffffffffffffffffffffffffffffffffff"})};
+    const arith_uint256 SINGLE_300_TARGET{UintToArith256(uint256{"00000000ffb12ec4ffffffffffffffffffffffffffffffffffffffffffffffff"})};
     const arith_uint256 FUNNY_REF_TARGET{UintToArith256(uint256{"000000008000000000000000000fffffffffffffffffffffffffffffffffffff"})};
 
     // Define our expected input and output values.
@@ -152,10 +224,10 @@ BOOST_AUTO_TEST_CASE(calculate_asert_test) {
         { 1, 600, 0, 2*(256-32)*144, 1, 0x01010000 },
         { powLimit, 600, 2*(512-32)*144, 0, powLimit, powLimit_nBits },
         { 1, 600, (512-64)*144*600, 0, powLimit, powLimit_nBits },
-        { powLimit, 600, 300, 1, SINGLE_300_TARGET, 0x1d00ffb1 },  // clamps to powLimit
+        { powLimit, 600, 300, 1, SINGLE_300_TARGET, 0x1d00ffb1 },
         { FUNNY_REF_TARGET, 600, 600*2*33*144, 0, powLimit, powLimit_nBits }, // confuses any attempt to detect overflow by inspecting result
         { 1, 600, 600*2*256*144, 0, powLimit, powLimit_nBits }, // overflow to exactly 2^256
-        { 1, 600, 600*2*224*144 - 1, 0, arith_uint256(0xffff8) << 204, powLimit_nBits }, // just under powlimit (not clamped) yet over powlimit_nbits
+        { 1, 600, 600*2*224*144 - 1, 0, arith_uint256(0xffffbcb3) << 192, powLimit_nBits }, // just under powlimit (not clamped) yet over powlimit_nbits
     };
 
     for (auto& v : calculate_args) {
@@ -169,22 +241,180 @@ BOOST_AUTO_TEST_CASE(calculate_asert_test) {
     }
 }
 
-// Exercise every fractional exponent with both signs, several integer shifts,
-// and anchor targets near both endpoints. This checks that the wider backend
-// preserves the upstream result everywhere in its supported target range.
-BOOST_AUTO_TEST_CASE(widened_matches_upstream)
+// Every integer-second offset in one half-life on either side of the schedule.
+// Compare full targets to a distinct oracle, including negative truncation and
+// crossings at -1, 0 and +1 integer exponents, and check monotonicity throughout.
+BOOST_AUTO_TEST_CASE(two_day_second_grid)
 {
-    const arith_uint256 limit{UintToArith256(uint256{"00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"})};
-    for (const auto& target : std::array<arith_uint256, 3>{arith_uint256{1}, limit >> 127, limit}) {
-        for (const int64_t whole : {-225, -17, -1, 0, 1, 17, 225}) {
-            for (int64_t frac{0}; frac < 65536; ++frac) {
-                const int64_t time{600 + whole * 65536 + frac};
-                BOOST_REQUIRE(CalculateASERT(target, 600, time, 0, limit, 65536) ==
-                              CalculateASERTWide(target, 600, time, 0, limit, 65536));
+    const arith_uint256 limit{~arith_uint256{0}};
+    const arith_uint256 reference{arith_uint256{1} << 224};
+    arith_uint256 previous{0};
+    for (int64_t delta{-172800}; delta <= 172800; ++delta) {
+        const auto result{CheckASERTOracle(reference, 600, 600 * 10001 + delta, 10000, limit, 172800)};
+        BOOST_CHECK(result >= previous);
+        previous = result;
+    }
+}
+
+BOOST_AUTO_TEST_CASE(q31_fractional_vectors_and_grid)
+{
+    const arith_uint256 limit{~arith_uint256{0}};
+    const arith_uint256 reference{arith_uint256{1} << 31};
+    constexpr int64_t SCALE{int64_t{1} << 31};
+    // Frozen independently with Python integer arithmetic. Half-grid values
+    // exercise ties rounded upward, while neighboring values test all 31 bits.
+    const std::array<std::pair<int64_t, uint32_t>, 11> vectors{{
+        {0, 2147483648U}, {1, 2147483649U}, {2, 2147483649U}, {3, 2147483650U},
+        {0x10000, 2147529075U}, {0x3fffffff, 3037000499U}, {0x40000000, 3037000500U},
+        {0x40000001, 3037000501U}, {0x7ffffffd, 4294967292U},
+        {0x7ffffffe, 4294967293U}, {0x7fffffff, 4294967295U},
+    }};
+    for (const auto& [fraction, expected] : vectors) {
+        BOOST_CHECK(CalculateASERT(reference, 1, 1 + fraction, 0, limit, SCALE) == arith_uint256{expected});
+        BOOST_CHECK(CalculateASERTWide(reference, 1, 1 + fraction, 0, limit, SCALE) == arith_uint256{expected});
+    }
+    // Sample the entire Q31 interval, alternating aligned and unaligned low
+    // bits. This is a grid of 65536 samples, not an exhaustive Q31 enumeration.
+    for (int64_t sample{0}; sample < 65536; ++sample) {
+        const int64_t fraction{(sample << 15) + (sample & 1 ? 32767 : 0)};
+        CheckASERTOracle(reference, 1, 1 + fraction, 0, limit, SCALE);
+        CheckASERTOracle(reference, 1, 1 - fraction, 0, limit, SCALE);
+    }
+    // A negative delta smaller than one Q31 unit truncates to zero, not -1.
+    for (const auto delta : {-1, 0, 1}) {
+        const auto result{CheckASERTOracle(reference, 1, 1 + delta, 0, limit, SCALE + 1)};
+        BOOST_CHECK(result == reference);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(full_width_target_boundaries)
+{
+    const arith_uint256 two224{arith_uint256{1} << 224};
+    const arith_uint256 maximum{~arith_uint256{0}};
+    const std::array<arith_uint256, 9> limits{
+        arith_uint256{1}, arith_uint256{2}, two224 - 1, two224, two224 + 1,
+        maximum >> 1, arith_uint256{1} << 255, maximum - 1, maximum,
+    };
+    for (const auto& limit : limits) {
+        for (const auto& reference : std::array<arith_uint256, 5>{arith_uint256{1}, std::min(arith_uint256{2}, limit),
+                                                                std::max<arith_uint256>(arith_uint256{1}, limit >> 1),
+                                                                std::max<arith_uint256>(arith_uint256{1}, limit - 1), limit}) {
+            for (const int64_t whole : {-513, -257, -256, -255, -225, -224, -223, -32, -31,
+                                        -1, 0, 1, 30, 31, 32, 223, 224, 225, 254, 255, 256, 257, 513}) {
+                for (const int64_t remainder : {-172799, -86400, -1, 0, 1, 86400, 172799}) {
+                    CheckASERTOracle(reference, 600, 600 + whole * 172800 + remainder, 0, limit, 172800);
+                }
             }
         }
     }
 }
+
+BOOST_AUTO_TEST_CASE(int64_and_fractional_division_boundaries)
+{
+    constexpr int64_t MIN{std::numeric_limits<int64_t>::min()};
+    constexpr int64_t MAX{std::numeric_limits<int64_t>::max()};
+    const arith_uint256 limit{~arith_uint256{0}};
+    const arith_uint256 reference{limit >> 1};
+    const std::array<int64_t, 13> halves{1, 2, 3, 65535, 65536, 65537, 172800,
+                                        8589934591, 8589934592, 8589934593, 8589934594, int64_t{1} << 62, MAX};
+    for (const auto half : halves) {
+        for (const auto time : std::array<int64_t, 17>{MIN + 1, MIN + 2, -(int64_t{1} << 62), -8589934593,
+                                                      -8589934592, -8589934591, -1, 0, 1, 2, 8589934591,
+                                                      8589934592, 8589934593, 8589934594, int64_t{1} << 62, MAX - 1, MAX}) {
+            CheckASERTOracle(reference, 1, time, 0, limit, half);
+        }
+        // Largest valid scheduled product and exact INT64_MIN delta. These
+        // stay valid even though delta * 2^31 would overflow a signed int64_t.
+        CheckASERTOracle(reference, MAX, -1, 0, limit, half);
+        CheckASERTOracle(reference, MAX, MAX, 0, limit, half);
+        CheckASERTOracle(reference, 1, -1, MAX - 1, limit, half);
+        CheckASERTOracle(reference, 1, MAX, MAX - 1, limit, half);
+        CheckASERTOracle(reference, 2, MIN + MAX - 1, MAX / 2 - 1, limit, half);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(deterministic_random_oracle)
+{
+    // Fixed SplitMix64 stream makes every failing input reproducible.
+    uint64_t state{0x6a09e667f3bcc909ULL};
+    const auto random = [&state]() {
+        uint64_t z{state += 0x9e3779b97f4a7c15ULL};
+        z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
+        z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
+        return z ^ (z >> 31);
+    };
+    const auto random_target = [&random]() {
+        arith_uint256 result{0};
+        for (unsigned word{0}; word < 4; ++word) result = (result << 64) | arith_uint256{random()};
+        return result;
+    };
+    for (unsigned i{0}; i < 8192; ++i) {
+        arith_uint256 limit{random_target()};
+        limit >>= random() % 256;
+        limit = std::max(arith_uint256{1}, limit);
+        const arith_uint256 raw_reference{random_target()};
+        const arith_uint256 reference{std::max<arith_uint256>(arith_uint256{1}, raw_reference - (raw_reference / limit) * limit)};
+        const int64_t spacing{1 + static_cast<int64_t>(random() % 1200)};
+        const int64_t height{static_cast<int64_t>(random() % 1000001)};
+        const std::array<int64_t, 8> halves{1, 3, 65536, 172800, 10000000, 8589934593,
+                                           int64_t{1} << 62, std::numeric_limits<int64_t>::max()};
+        const int64_t half{halves[random() % halves.size()]};
+        const int64_t delta{static_cast<int64_t>(random() % 200000001) - 100000000};
+        CheckASERTOracle(reference, spacing, spacing * (height + 1) + delta, height, limit, half);
+    }
+    // Unrestricted positive int64_t half-lives and signed timestamps exercise
+    // the binary fractional-division path with many different large divisors.
+    constexpr uint64_t MAX{std::numeric_limits<int64_t>::max()};
+    const arith_uint256 limit{~arith_uint256{0}};
+    for (unsigned i{0}; i < 4096; ++i) {
+        const arith_uint256 reference{std::max(arith_uint256{1}, random_target())};
+        const int64_t half{std::max<int64_t>(1, random() & MAX)};
+        int64_t time{static_cast<int64_t>(random() & MAX)};
+        if (random() & 1) time = -time;
+        CheckASERTOracle(reference, 1, time, 0, limit, half);
+    }
+}
+
+#ifndef WIN32
+BOOST_AUTO_TEST_CASE(invalid_parameters_abort)
+{
+    constexpr int64_t MIN{std::numeric_limits<int64_t>::min()};
+    constexpr int64_t MAX{std::numeric_limits<int64_t>::max()};
+    struct Invalid { uint64_t reference; int64_t spacing; int64_t time; int64_t height; uint64_t limit; int64_t half; };
+    const Invalid invalid[]{
+        {0, 1, 1, 0, 1, 1}, {1, 1, 1, 0, 0, 1}, {2, 1, 1, 0, 1, 1},
+        {1, 0, 1, 0, 1, 1}, {1, -1, 1, 0, 1, 1}, {1, MIN, 1, 0, 1, 1},
+        {1, 1, 1, 0, 1, 0}, {1, 1, 1, 0, 1, -1}, {1, 1, 1, 0, 1, MIN},
+        {1, 1, 1, -1, 1, 1}, {1, 1, 1, MIN, 1, 1}, {1, 1, 1, MAX, 1, 1},
+        {1, 2, 1, MAX / 2, 1, 1}, {1, MAX, 1, 1, 1, 1},
+        {1, 1, MIN, 0, 1, 1}, {1, 600, MIN + 599, 0, 1, 1},
+        {1, MAX, -2, 0, 1, 1},
+    };
+    for (const auto calculate : {&CalculateASERT, &CalculateASERTWide}) {
+        for (const auto& v : invalid) {
+            const pid_t child{fork()};
+            BOOST_REQUIRE(child >= 0);
+            if (child == 0) {
+                // Boost catches SIGABRT in the parent; restore normal abort
+                // handling here, and prevent death tests leaving core files.
+                std::signal(SIGABRT, SIG_DFL);
+                const rlimit no_core{0, 0};
+                if (setrlimit(RLIMIT_CORE, &no_core) != 0) _exit(2);
+                calculate(arith_uint256{v.reference}, v.spacing, v.time, v.height, arith_uint256{v.limit}, v.half);
+                _exit(0);
+            }
+            int status{0};
+            pid_t waited;
+            do {
+                waited = waitpid(child, &status, 0);
+            } while (waited == -1 && errno == EINTR);
+            BOOST_REQUIRE_EQUAL(waited, child);
+            BOOST_REQUIRE(WIFSIGNALED(status));
+            BOOST_CHECK_EQUAL(WTERMSIG(status), SIGABRT);
+        }
+    }
+}
+#endif
 
 // Full 255-bit target expectations calculated independently using Python's
 // arbitrary-precision integer arithmetic. Compare exact targets, not only nBits.
@@ -195,7 +425,7 @@ BOOST_AUTO_TEST_CASE(widened_255_bit_vectors)
     struct Vector { const char* reference; int64_t time; int64_t height; const char* expected; };
     const Vector vectors[]{
         {"7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 600, 0, "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"},
-        {"7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 300, 0, "7fd8ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"},
+        {"7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 300, 0, "7fd897627fffffffffffffffffffffffffffffffffffffffffffffffffffffff"},
         {"7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 900, 0, "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"},
         {"7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 1200, 0, "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"},
         {"7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", -172200, 0, "3fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"},
@@ -206,9 +436,9 @@ BOOST_AUTO_TEST_CASE(widened_255_bit_vectors)
         {"7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 88474200, 0, "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"},
         {"7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 4294967295, 2147483646, "0000000000000000000000000000000000000000000000000000000000000001"},
         {"70ffff0000000000000000000000000000000000000000000000000000000000", 600, 0, "70ffff0000000000000000000000000000000000000000000000000000000000"},
-        {"70ffff0000000000000000000000000000000000000000000000000000000000", 300, 0, "70dd91004e000000000000000000000000000000000000000000000000000000"},
-        {"70ffff0000000000000000000000000000000000000000000000000000000000", 900, 0, "7122ddffb1000000000000000000000000000000000000000000000000000000"},
-        {"70ffff0000000000000000000000000000000000000000000000000000000000", 1200, 0, "7145bcff62000000000000000000000000000000000000000000000000000000"},
+        {"70ffff0000000000000000000000000000000000000000000000000000000000", 300, 0, "70dd34a543d13b00000000000000000000000000000000000000000000000000"},
+        {"70ffff0000000000000000000000000000000000000000000000000000000000", 900, 0, "7122d413d7167a00000000000000000000000000000000000000000000000000"},
+        {"70ffff0000000000000000000000000000000000000000000000000000000000", 1200, 0, "7145b3e4c214a000000000000000000000000000000000000000000000000000"},
         {"70ffff0000000000000000000000000000000000000000000000000000000000", -172200, 0, "387fff8000000000000000000000000000000000000000000000000000000000"},
         {"70ffff0000000000000000000000000000000000000000000000000000000000", 173400, 0, "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"},
         {"70ffff0000000000000000000000000000000000000000000000000000000000", 0, 73344, "0000000000000000000000000000000000000000000000000000000000000001"},
@@ -231,6 +461,8 @@ BOOST_AUTO_TEST_CASE(widened_255_bit_vectors)
     for (const auto& v : vectors) {
         const auto target{UintToArith256(*uint256::FromHex(v.reference))};
         const auto expected{UintToArith256(*uint256::FromHex(v.expected))};
+        BOOST_CHECK(CalculateASERT(target, params.nPowTargetSpacing, v.time, v.height,
+                                   limit, params.nASERTHalfLife) == expected);
         BOOST_CHECK(CalculateASERTWide(target, params.nPowTargetSpacing, v.time, v.height,
                                        limit, params.nASERTHalfLife) == expected);
     }
