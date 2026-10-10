@@ -14,6 +14,9 @@
 
 #include <boost/multiprecision/cpp_int.hpp>
 
+#include <array>
+#include <limits>
+
 namespace {
 using WideTarget = boost::multiprecision::uint512_t;
 WideTarget Widen(arith_uint256 value)
@@ -49,101 +52,100 @@ arith_uint256 OrdinaryTarget(arith_uint256 previous, int64_t elapsed, const Cons
 }
 } // namespace
 
-// Ported from Bitcoin Cash Node v29.2.0, commit
-// 07576013c91ff4a3a74acd85f189c69121cdad1b, src/pow.cpp (MIT).
-// Keep the upstream 256-bit implementation for mainnet, testnet and testnet4.
-// ASERT calculation function.
-// Clamps to powLimit.
-arith_uint256 CalculateASERT(const arith_uint256 &refTarget,
+namespace {
+constexpr uint64_t ASERT_SCALE{uint64_t{1} << 31};
+// Degree-9 polynomial in Q31, in ascending order. The x^7 coefficient is
+// adjusted to 32990 so that the integer coefficients sum to exactly 2 * 2^31.
+constexpr std::array<uint32_t, 10> ASERT_COEFFICIENTS{
+    2147483648U, 1488522236U, 515882495U, 119194168U, 20654757U,
+    2863430U, 330624U, 32990U, 2640U, 308U,
+};
+static_assert([] { uint64_t sum{0}; for (auto c : ASERT_COEFFICIENTS) sum += c; return sum; }() == 2 * ASERT_SCALE);
+
+// Evaluate by Horner's rule, rounding each multiplication to nearest, ties up.
+// All coefficients are positive and their sum is 2^32. At each multiplication
+// p <= 2^31 and fraction < 2^31, so the uint64_t intermediate cannot overflow.
+constexpr uint32_t ASERTFractionalFactor(uint32_t fraction)
+{
+    uint64_t p{ASERT_COEFFICIENTS.back()};
+    for (int i{8}; i >= 0; --i) {
+        p = ASERT_COEFFICIENTS[i] + ((p * fraction + ASERT_SCALE / 2) >> 31);
+    }
+    return static_cast<uint32_t>(p);
+}
+static_assert(ASERTFractionalFactor(0) == ASERT_SCALE);
+static_assert(ASERTFractionalFactor(ASERT_SCALE - 1) == 2 * ASERT_SCALE - 1);
+
+// floor(remainder * 2^31 / denominator), without requiring native uint128_t.
+// The fast path covers the two-day half-life. Binary long division also handles
+// every positive int64_t half-life: doubling remainder < denominator <= INT64_MAX
+// fits uint64_t at each step.
+uint32_t ASERTFractionalQuotient(uint64_t remainder, uint64_t denominator)
+{
+    if (remainder <= (std::numeric_limits<uint64_t>::max() >> 31)) {
+        return static_cast<uint32_t>((remainder << 31) / denominator);
+    }
+    uint32_t result{0};
+    for (unsigned i{0}; i < 31; ++i) {
+        remainder *= 2;
+        result <<= 1;
+        if (remainder >= denominator) {
+            remainder -= denominator;
+            result |= 1;
+        }
+    }
+    return result;
+}
+} // namespace
+
+arith_uint256 CalculateASERT(const arith_uint256& refTarget,
                              const int64_t nPowTargetSpacing,
                              const int64_t nTimeDiff,
                              const int64_t nHeightDiff,
-                             const arith_uint256 &powLimit,
-                             const int64_t nHalfLife) noexcept {
+                             const arith_uint256& powLimit,
+                             const int64_t nHalfLife) noexcept
+{
+    // Caller preconditions are checked before any potentially overflowing
+    // arithmetic. Bad parameters are internal errors, never consensus targets.
+    Assert(refTarget > 0 && refTarget <= powLimit);
+    Assert(nPowTargetSpacing > 0 && nHalfLife > 0);
+    Assert(nHeightDiff >= 0 && nHeightDiff < std::numeric_limits<int64_t>::max());
+    Assert(nHeightDiff + 1 <= std::numeric_limits<int64_t>::max() / nPowTargetSpacing);
+    const int64_t scheduled{nPowTargetSpacing * (nHeightDiff + 1)};
+    Assert(nTimeDiff >= std::numeric_limits<int64_t>::min() + scheduled);
+    const int64_t delta{nTimeDiff - scheduled};
 
-    // Input target must never be zero nor exceed powLimit.
-    assert(refTarget > 0 && refTarget <= powLimit);
+    // Exactly trunc(delta * 2^31 / halfLife), including negative deltas.
+    // Divide before scaling so the signed product cannot overflow.
+    const int64_t whole{delta / nHalfLife};
+    const int64_t remainder{delta % nHalfLife};
+    // For any 1 <= refTarget <= powLimit < 2^256 these exponents saturate,
+    // regardless of the fractional part. Check before narrowing any shifts.
+    if (whole >= 256) return powLimit;
+    if (whole <= -256) return arith_uint256{1};
+    const uint64_t magnitude{static_cast<uint64_t>(remainder < 0 ? -remainder : remainder)};
+    const int64_t fraction{ASERTFractionalQuotient(magnitude, static_cast<uint64_t>(nHalfLife))};
+    const int64_t exponent{whole * static_cast<int64_t>(ASERT_SCALE) + (remainder < 0 ? -fraction : fraction)};
+    // C++20 signed right shift floors; signed division above truncates to zero.
+    const int64_t shifts{(exponent >> 31) - 31};
+    const uint32_t frac{static_cast<uint32_t>(exponent) & 0x7fffffffU};
+    const uint32_t factor{ASERTFractionalFactor(frac)};
 
-    // We need some leading zero bits in powLimit in order to have room to handle
-    // overflows easily. 32 leading zero bits is more than enough.
-    assert((powLimit >> 224) == 0);
-
-    // Height diff should NOT be negative.
-    assert(nHeightDiff >= 0);
-
-    // It will be helpful when reading what follows, to remember that
-    // nextTarget is adapted from anchor block target value.
-
-    // Ultimately, we want to approximate the following ASERT formula, using only integer (fixed-point) math:
-    //     new_target = old_target * 2^((blocks_time - IDEAL_BLOCK_TIME * (height_diff + 1)) / nHalfLife)
-
-    // First, we'll calculate the exponent:
-    assert( llabs(nTimeDiff - nPowTargetSpacing * nHeightDiff) < (1ll << (63 - 16)) );
-    const int64_t exponent = ((nTimeDiff - nPowTargetSpacing * (nHeightDiff + 1)) * 65536) / nHalfLife;
-
-    // Next, we use the 2^x = 2 * 2^(x-1) identity to shift our exponent into the [0, 1) interval.
-    // The truncated exponent tells us how many shifts we need to do
-    // Note1: This needs to be a right shift. Right shift rounds downward (floored division),
-    //        whereas integer division in C++ rounds towards zero (truncated division).
-    // Note2: This algorithm uses arithmetic shifts of negative numbers. This
-    //        is unpecified but very common behavior for C++ compilers before
-    //        C++20, and standard with C++20. We must check this behavior e.g.
-    //        using static_assert.
-    static_assert(int64_t(-1) >> 1 == int64_t(-1),
-                  "ASERT algorithm needs arithmetic shift support");
-
-    // Now we compute an approximated target * 2^(exponent/65536.0)
-
-    // First decompose exponent into 'integer' and 'fractional' parts:
-    int64_t shifts = exponent >> 16;
-    const auto frac = uint16_t(exponent);
-    assert(exponent == (shifts * 65536) + frac);
-
-    // multiply target by 65536 * 2^(fractional part)
-    // 2^x ~= (1 + 0.695502049*x + 0.2262698*x**2 + 0.0782318*x**3) for 0 <= x < 1
-    // Error versus actual 2^x is less than 0.013%.
-    const uint32_t factor = 65536 + ((
-        + 195766423245049ull * frac
-        + 971821376ull * frac * frac
-        + 5127ull * frac * frac * frac
-        + (1ull << 47)
-        ) >> 48);
-    // this is always < 2^241 since refTarget < 2^224
-    arith_uint256 nextTarget = refTarget * factor;
-
-    // multiply by 2^(integer part) / 65536
-    shifts -= 16;
+    // A full 256-bit target times a Q31 factor needs up to 288 bits. Retain
+    // those high bits even when powLimit >= 2^224 (including signet/regtest).
+    WideTarget next{Widen(refTarget) * factor};
+    const WideTarget limit{Widen(powLimit)};
     if (shifts <= 0) {
-        nextTarget >>= -shifts;
+        next >>= static_cast<unsigned>(-shifts);
     } else {
-        // Detect overflow that would discard high bits
-        const auto nextTargetShifted = nextTarget << shifts;
-        if ((nextTargetShifted >> shifts) != nextTarget) {
-            // If we had wider integers, the final value of nextTarget would
-            // be >= 2^256 so it would have just ended up as powLimit anyway.
-            nextTarget = powLimit;
-        } else {
-            // Shifting produced no overflow, can assign value
-            nextTarget = nextTargetShifted;
-        }
+        // Compare before shifting so neither overflow nor discarded bits can
+        // turn an excessive target into a small target.
+        if (next > (limit >> static_cast<unsigned>(shifts))) return powLimit;
+        next <<= static_cast<unsigned>(shifts);
     }
-
-    if (nextTarget == 0) {
-        // 0 is not a valid target, but 1 is.
-        nextTarget = arith_uint256(1);
-    } else if (nextTarget > powLimit) {
-        nextTarget = powLimit;
-    }
-
-    // we return from only 1 place for copy elision
-    return nextTarget;
+    return Narrow(std::max(WideTarget{1}, std::min(next, limit)));
 }
 
-// Regtest's 255-bit and signet's 234-bit powLimits cannot satisfy BCHN's
-// headroom assertion.
-// Its largest product needs 272 bits, so 512 bits suffice before shifting.
-// Compare before left shifts; arbitrary timestamp/height gaps must saturate
-// without wrapping even when the requested shift exceeds the integer width.
 arith_uint256 CalculateASERTWide(const arith_uint256& refTarget,
                                  const int64_t nPowTargetSpacing,
                                  const int64_t nTimeDiff,
@@ -151,24 +153,8 @@ arith_uint256 CalculateASERTWide(const arith_uint256& refTarget,
                                  const arith_uint256& powLimit,
                                  const int64_t nHalfLife) noexcept
 {
-    assert(refTarget > 0 && refTarget <= powLimit);
-    assert(nHeightDiff >= 0);
-    assert(llabs(nTimeDiff - nPowTargetSpacing * nHeightDiff) < (1ll << (63 - 16)));
-    const int64_t exponent = ((nTimeDiff - nPowTargetSpacing * (nHeightDiff + 1)) * 65536) / nHalfLife;
-    int64_t shifts = (exponent >> 16) - 16;
-    const auto frac = uint16_t(exponent);
-    const uint32_t factor = 65536 + ((
-        195766423245049ull * frac + 971821376ull * frac * frac +
-        5127ull * frac * frac * frac + (1ull << 47)) >> 48);
-    WideTarget next = Widen(refTarget) * factor;
-    const WideTarget limit = Widen(powLimit);
-    if (shifts <= 0) {
-        next = shifts <= -512 ? WideTarget{0} : next >> -shifts;
-    } else {
-        if (shifts >= 256 || next > (limit >> shifts)) return powLimit;
-        next <<= shifts;
-    }
-    return Narrow(std::max(WideTarget{1}, std::min(next, limit)));
+    // Retain the existing interface; both entry points support all target widths.
+    return CalculateASERT(refTarget, nPowTargetSpacing, nTimeDiff, nHeightDiff, powLimit, nHalfLife);
 }
 
 uint32_t GetNextASERTWorkRequired(const int parent_height,

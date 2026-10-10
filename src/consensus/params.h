@@ -119,9 +119,9 @@ struct Params {
     uint32_t test_initial_nbits{0};
     /** Fixed target at BC3Height; also the absolute ASERT reference target. */
     uint32_t nBitsBC3Height{0x1c0ffff0};
-    /** ASERT half-life, in seconds (aserti3-2d). */
+    /** ASERT half-life, in seconds (aserti9-2d). */
     int64_t nASERTHalfLife{172800};
-    /** Regtest and signet need wider ASERT products (powLimit exceeds 224 bits). */
+    /** Legacy dispatch flag; both ASERT entry points now support full-width targets. */
     bool fASERTUseWideArithmetic{false};
     /** Don't warn about unknown BIP 9 activations below this height.
      * This prevents us from warning about the CSV and segwit activations. */

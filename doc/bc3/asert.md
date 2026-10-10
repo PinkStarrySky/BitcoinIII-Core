@@ -1,4 +1,4 @@
-# BC3 aserti3-2d consensus
+# BC3 aserti9-2d consensus
 
 Mainnet activates BC3Hash and ASERT at height 64,400. The activation header must
 use exactly `0x1c0ffff0`, independent of its parent's difficulty, timestamp,
@@ -6,23 +6,17 @@ legacy epoch position, or any delayed-block exception. The mainnet proof-of-work
 limit remains unchanged. See [the fork specification](../bc3-fork.md) for hash
 selection and the full network table.
 
-## Pinned upstream source
+## Arithmetic provenance
 
-The integer `CalculateASERT` implementation and its test vectors come from
-Bitcoin Cash Node **v29.2.0**, commit
-**07576013c91ff4a3a74acd85f189c69121cdad1b**:
+The original candidate used Bitcoin Cash Node v29.2.0's aserti3-2d, from commit
+`07576013c91ff4a3a74acd85f189c69121cdad1b`. This candidate replaces that cubic/Q16
+approximation with the supplied degree-9/Q31 aserti9-2d specification. The
+absolute schedule, two-day half-life, activation anchor and network exceptions
+are unchanged. Fractional targets generally differ from the cubic, so all nodes
+must use this arithmetic for the upcoming fork.
 
-- [src/pow.cpp](https://github.com/bitcoin-cash-node/bitcoin-cash-node/blob/07576013c91ff4a3a74acd85f189c69121cdad1b/src/pow.cpp)
-- [src/pow.h](https://github.com/bitcoin-cash-node/bitcoin-cash-node/blob/07576013c91ff4a3a74acd85f189c69121cdad1b/src/pow.h)
-- [src/test/pow_tests.cpp](https://github.com/bitcoin-cash-node/bitcoin-cash-node/blob/07576013c91ff4a3a74acd85f189c69121cdad1b/src/test/pow_tests.cpp)
-- [contrib/testgen/validate_nbits_aserti3_2d.py](https://github.com/bitcoin-cash-node/bitcoin-cash-node/blob/07576013c91ff4a3a74acd85f189c69121cdad1b/contrib/testgen/validate_nbits_aserti3_2d.py)
-
-Copyright (c) 2017-2020 The Bitcoin developers (arithmetic),
-Copyright (c) 2017-2022 The Bitcoin developers (upstream tests).
-Distributed under the MIT software license, retained in the source headers and
-the repository's [COPYING](../../COPYING). Only the ASERT arithmetic/interface
-and relevant vectors were ported; BCH's other difficulty algorithms and
-activation system were not copied.
+The inherited BCHN tests retain their MIT attribution in the source headers.
+See the repository's [COPYING](../../COPYING).
 
 ## Reference and arithmetic
 
@@ -34,15 +28,43 @@ argument is `(elapsed - s * (height_difference + 1)) / 172800`.
 F itself is the anchor, so the first adjustment at F+1 includes the F-1 to F
 interval. The candidate timestamp does not affect mainnet difficulty.
 
-The upstream integer approximation, truncation toward zero, signed shift,
-polynomial, saturation, and compact encoding are preserved. Mainnet, testnet3,
-and testnet4 have the upstream-required 32 leading zero target bits and use its
-256-bit implementation. Regtest's 255-bit and signet's 234-bit inherited limits
-do not satisfy that assertion. These two test networks explicitly select a
-separate Boost 512-bit intermediate implementation, with checked left shifts
-and saturation before narrowing. It matches upstream over the upstream range;
-independent unbounded-integer vectors exercise the wider range. No new compiler
-or platform restriction is introduced by ASERT.
+Set `S = 2^31`, `delta = elapsed - s * (height_difference + 1)`, and
+`exponent = trunc(delta * S / half_life)`, with truncation toward zero even for
+negative deltas. Decompose it as `whole = floor(exponent / S)` and
+`fraction = exponent - whole * S`, so `0 <= fraction < S`.
+
+The polynomial's Q31 integer coefficients, in ascending degree, are:
+
+```text
+2147483648, 1488522236, 515882495, 119194168, 20654757,
+2863430, 330624, 32990, 2640, 308
+```
+
+Starting with the last coefficient, evaluate by Horner's rule:
+`p = coefficient + floor((p * fraction + 2^30) / 2^31)` at every step.
+Each multiplication rounds to nearest, ties upward. The adjusted coefficient
+32990 makes the coefficient sum exactly `2*S`, preserving the polynomial's
+`f(1) = 2` boundary. At fraction zero the factor is `S`; at `S-1` it is `2*S-1`.
+The final target is `floor(reference_target * p * 2^(whole-31))`, clamped to
+`[1, powLimit]` before compact encoding. These exact coefficients, exponent
+precision and rounding steps are consensus rules; floating-point substitution
+or rounding only once at the end changes the result.
+
+Both `CalculateASERT` and the compatibility entry point `CalculateASERTWide`
+use the same arithmetic for all networks and support every nonzero 256-bit
+`powLimit`. A 512-bit intermediate preserves the up-to-288-bit target product;
+left shifts are checked against the limit before shifting and narrowing.
+Exponent quotient/remainder decomposition avoids signed scaling overflow, and
+binary long division handles unusually large positive half-lives without a
+native 128-bit integer dependency. There is no new platform requirement.
+
+Invalid internal caller parameters abort before dangerous arithmetic: the
+reference must be positive and no greater than the limit; spacing and half-life
+must be positive; height difference must be nonnegative and less than
+`INT64_MAX`; the scheduled interval and signed time error must fit `int64_t`.
+Extreme valid time errors saturate to the minimum target or limit. Header
+validation supplies bounded timestamps/heights and validated consensus
+parameters; malformed peer targets are rejected by the existing admission rules.
 
 References are derived from branch ancestry, with no global anchor cache, disk
 index field, or database migration. Two branches sharing F-1 may have different
@@ -55,12 +77,12 @@ indexed start and the headers in that phase.
 
 | Network | Fixed target at F | After F | Arithmetic |
 |---|---|---|---|
-| main | `1c0ffff0` | ASERT | upstream |
-| testnet3 | `1c0ffff0` | ASERT; delayed candidate gets powLimit | upstream |
-| testnet4 | `1c0ffff0` | ASERT; delayed candidate gets powLimit | upstream |
-| signet | `1c0ffff0` | ASERT; signet challenge still required | wider |
-| regtest default | `207fffff` | preserve parent's bits | wider, unused in no-retarget mode |
-| regtest `bc3asert` | `2070ffff` | ASERT, no DAA exceptions | wider |
+| main | `1c0ffff0` | ASERT | Q31, widened |
+| testnet3 | `1c0ffff0` | ASERT; delayed candidate gets powLimit | Q31, widened |
+| testnet4 | `1c0ffff0` | ASERT; delayed candidate gets powLimit | Q31, widened |
+| signet | `1c0ffff0` | ASERT; signet challenge still required | Q31, widened |
+| regtest default | `207fffff` | preserve parent's bits | unused in no-retarget mode |
+| regtest `bc3asert` | `2070ffff` | ASERT, no DAA exceptions | Q31, widened |
 
 A delayed testnet candidate means its timestamp is **strictly greater than**
 its parent's timestamp plus twice `nPowTargetSpacing`. This never overrides F.

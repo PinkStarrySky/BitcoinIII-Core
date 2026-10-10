@@ -1,7 +1,7 @@
 # BC3Hash consensus and integration
 
 This BitcoinIII candidate is based on Bitcoin Core v31.1. Mainnet switches from
-SHA3-256t to BC3Hash and aserti3-2d at height **64,400**, inclusive. The inherited genesis blocks,
+SHA3-256t to BC3Hash and aserti9-2d at height **64,400**, inclusive. The inherited genesis blocks,
 network magic, ports, address encodings, monetary rules, and proof-of-work limits
 are preserved. Runtime hash mode, caching, and work scheduling do not select
 consensus rules.
@@ -113,10 +113,9 @@ height > F:
 F is the anchor block and its parent's timestamp is the reference time. The
 inherited mainnet limit remains
 `00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff`.
-The integer calculation is pinned to Bitcoin Cash Node v29.2.0 commit
-`07576013c91ff4a3a74acd85f189c69121cdad1b`. Mainnet/testnet3/testnet4 use
-its original arithmetic. Only regtest and signet use wider intermediate targets
-because their inherited limits violate upstream's required headroom.
+The integer calculation uses the degree-9/Q31 aserti9-2d rules documented in
+[the ASERT specification](bc3/asert.md). All networks use widened intermediate
+targets, including regtest and signet whose inherited limits exceed 224 bits.
 The historical SHA3 reset and all pre-F retarget behavior are unchanged.
 After F, testnet3/testnet4 allow a minimum target after a delay greater than
 twice `nPowTargetSpacing`; the next timely block returns directly to absolute

@@ -30,11 +30,16 @@ unsigned int GetNextWorkRequired(const CBlockIndex* pindexLast, const CBlockHead
 /** Historical epoch calculation, only valid for candidate heights below BC3Height. */
 unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nFirstBlockTime, const Consensus::Params&);
 
-/** BCHN aserti3-2d arithmetic; powLimit must have at least 32 leading zero bits. */
+/** Degree-9/Q31 aserti9-2d arithmetic, clamped to [1, powLimit].
+ * Supports the full 256-bit target range. Aborts on invalid caller parameters:
+ * require 0 < refTarget <= powLimit, positive spacing and half-life, and
+ * 0 <= heightDiff < INT64_MAX. Both spacing * (heightDiff + 1) and
+ * timeDiff - spacing * (heightDiff + 1) must fit int64_t.
+ */
 arith_uint256 CalculateASERT(const arith_uint256& refTarget, int64_t nPowTargetSpacing,
                             int64_t nTimeDiff, int64_t nHeightDiff,
                             const arith_uint256& powLimit, int64_t nHalfLife) noexcept;
-/** Same arithmetic with widened intermediates for regtest and signet targets. */
+/** Compatibility entry point; identical to CalculateASERT at every target width. */
 arith_uint256 CalculateASERTWide(const arith_uint256& refTarget, int64_t nPowTargetSpacing,
                                 int64_t nTimeDiff, int64_t nHeightDiff,
                                 const arith_uint256& powLimit, int64_t nHalfLife) noexcept;
