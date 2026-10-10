@@ -14,5 +14,5 @@ separate BitcoinIII directory.
 Initial synchronization downloads and validates the network's block history.
 The time required depends on the computer and network connection.
 
-Project information: https://Bitcoin-III.org/
+Project information: https://bc3.network/
 Source: https://github.com/PinkStarrySky/BitcoinIII-Core
