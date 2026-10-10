@@ -1,6 +1,6 @@
 # BC3 aserti9-2d consensus
 
-Mainnet activates BC3Hash and ASERT at height 64,400. The activation header must
+Mainnet activates BC3Hash and ASERT at height 64,360. The activation header must
 use exactly `0x1c0ffff0`, independent of its parent's difficulty, timestamp,
 legacy epoch position, or any delayed-block exception. The mainnet proof-of-work
 limit remains unchanged. See [the fork specification](../bc3-fork.md) for hash

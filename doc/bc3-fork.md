@@ -1,7 +1,7 @@
 # BC3Hash consensus and integration
 
 This BitcoinIII candidate is based on Bitcoin Core v31.1. Mainnet switches from
-SHA3-256t to BC3Hash and aserti9-2d at height **64,400**, inclusive. The inherited genesis blocks,
+SHA3-256t to BC3Hash and aserti9-2d at height **64,360**, inclusive. The inherited genesis blocks,
 network magic, ports, address encodings, monetary rules, and proof-of-work limits
 are preserved. Runtime hash mode, caching, and work scheduling do not select
 consensus rules.
@@ -10,10 +10,10 @@ consensus rules.
 
 | Chain | First SHA3-256t height | First BC3Hash height | P2P / RPC |
 |---|---:|---:|---|
-| main | 30,240 | 64,400 | 38338 / 38337 |
-| testnet3 | 2,016 | 64,400 | 28338 / 28337 |
-| testnet4 | 2,016 | 64,400 | 58338 / 58337 |
-| signet | 2,016 | 64,400 | 48338 / 48337 |
+| main | 30,240 | 64,360 | 38338 / 38337 |
+| testnet3 | 2,016 | 64,360 | 28338 / 28337 |
+| testnet4 | 2,016 | 64,360 | 58338 / 58337 |
+| signet | 2,016 | 64,360 | 48338 / 48337 |
 | regtest | 2,016 | 4,032 | 28448 / 28447 |
 
 Public-network heights and targets are fixed consensus parameters. Regtest can
@@ -99,7 +99,7 @@ supporting `unsigned __int128`; unsupported compilers fail configuration.
 At BC3 activation, require exactly `nBitsBC3Height`: **`0x1c0ffff0`**
 (difficulty 16) on mainnet, testnet3, testnet4, and signet. No old-epoch retarget,
 candidate timestamp, testnet exception, or ASERT calculation can change F.
-For mainnet, with `F = 64400`:
+For mainnet, with `F = 64360`:
 
 ```text
 height < F: historical BC3 rules

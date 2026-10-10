@@ -82,7 +82,7 @@ public:
         consensus.CSVHeight = 280;
         consensus.SegwitHeight = 290;
         consensus.SHA3Height = 30'240;          // SHA3-256t PoW Fork Height (15 epochs)
-        consensus.BC3Height = 64'400;           // BC3Hash and ASERT activate together.
+        consensus.BC3Height = 64'360;           // BC3Hash and ASERT activate together.
         consensus.nBitsSHA3Height = 0x1d00ffff; // nBits at SHA3-256t fork height (diff=1)
         consensus.MinBIP9WarningHeight = 2306;  // segwit activation height + miner confirmation window
         consensus.powLimit = uint256{"00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"};
@@ -167,7 +167,6 @@ public:
                 { 30240, uint256{"000000007c535e87764888eaf5d38359e2ba731a9fc075d01448cd90616575ab"}}, // FORK BLOCK - first SHA3-256t block
                 { 38337, uint256{"000000000091a6e8fa13d42afdb70e480aee879b41b3abfabb92575b9925d90c"}},
                 { 43713, uint256{"000000000006e7f0308b7e608890942f9943e09ce4bb346d09a9072163831099"}},
-                { 50204, uint256{"000000000000000d86fac3183ea143e4296f835e77a7f00c8dd267a5217be78e"}}, // Lowest hash since fork, at time of writing
                 { 56950, uint256{"0000000000001c407126f3c5787d8aba9d1c9f0cae48ac752ebdd2e1921bf969"}}
             }
         };
@@ -205,7 +204,7 @@ public:
         consensus.CSVHeight = 280;
         consensus.SegwitHeight = 290;
         consensus.SHA3Height = 2016;
-        consensus.BC3Height = 64400;
+        consensus.BC3Height = 64360;
         consensus.nBitsSHA3Height = 0x1d00ffff; // nBits at SHA3-256t fork height (diff=1)
         consensus.MinBIP9WarningHeight = 2306;  // segwit activation height + miner confirmation window
         consensus.powLimit = uint256{"00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"};
@@ -302,7 +301,7 @@ public:
         consensus.CSVHeight = 280;
         consensus.SegwitHeight = 290;
         consensus.SHA3Height = 2016;
-        consensus.BC3Height = 64400;
+        consensus.BC3Height = 64360;
         consensus.nBitsSHA3Height = 0x1d00ffff; // nBits at SHA3-256t fork height (diff=1)
         consensus.MinBIP9WarningHeight = 2306;  // segwit activation height + miner confirmation window
         consensus.powLimit = uint256{"00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"};
@@ -441,7 +440,7 @@ public:
         consensus.CSVHeight = 1;
         consensus.SegwitHeight = 1;
         consensus.SHA3Height = 2016;
-        consensus.BC3Height = 64400;
+        consensus.BC3Height = 64360;
         consensus.nBitsSHA3Height = 0x1d00ffff;           // nBits at SHA3-256t fork height (diff=1)
         consensus.nPowTargetTimespan = 14 * 24 * 60 * 60; // two weeks
         consensus.nPowTargetSpacing = 10 * 60;

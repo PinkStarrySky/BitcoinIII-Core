@@ -3,14 +3,14 @@ BitcoinIII Core
 
 BitcoinIII Core is a full node and wallet for BitcoinIII (BC3), based on Bitcoin
 Core v31.1 with its upstream history preserved. This source tree includes the
-BC3Hash proof-of-work and aserti3-2d difficulty transition at mainnet height 64,400.
+BC3Hash proof-of-work and aserti3-2d difficulty transition at mainnet height 64,360.
 
-Project: https://Bitcoin-III.org/
+Project: https://bc3.network/
 
 Source and issue tracker: https://github.com/PinkStarrySky/BitcoinIII-Core
 
 What is BitcoinIII Core?
----------------------
+------------------------
 
 BitcoinIII Core connects to the BitcoinIII peer-to-peer network to download and fully
 validate blocks and transactions. It also includes a wallet and graphical user

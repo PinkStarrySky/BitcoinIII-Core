@@ -18,18 +18,18 @@ BOOST_FIXTURE_TEST_SUITE(bc3_tests, BasicTestingSetup)
 BOOST_AUTO_TEST_CASE(version_mapping_and_fork_target)
 {
     const auto params = CreateChainParams(*m_node.args, ChainType::MAIN)->GetConsensus();
-    BOOST_CHECK_EQUAL(params.BC3Height, 64400);
+    BOOST_CHECK_EQUAL(params.BC3Height, 64360);
     BOOST_CHECK_EQUAL(params.nBitsBC3Height, 0x1c0ffff0U);
     BOOST_CHECK_EQUAL(params.nASERTHalfLife, 172800);
     BOOST_CHECK_NE(params.BC3Height % params.DifficultyAdjustmentInterval(), 0);
-    for (const auto height : {0, 30239, 30240, 64399, 64400, 64401, 64512}) {
+    for (const auto height : {0, 30239, 30240, 64359, 64360, 64361, 64512}) {
         for (unsigned mask = 0; mask < 4; ++mask) {
             const int32_t version = 0x20000000 | ((mask & 1) ? SHA3_VBIT : 0) | ((mask & 2) ? BC3_VBIT : 0);
-            const bool expected = height >= 64400 ? bool(mask & 2) : height >= 30240 ? mask == 1 : mask == 0;
+            const bool expected = height >= 64360 ? bool(mask & 2) : height >= 30240 ? mask == 1 : mask == 0;
             BOOST_CHECK_EQUAL(Consensus::ValidPoWVersion(version, height, params), expected);
             const auto templ = Consensus::ApplyPoWVersionBits(version, height, params);
             BOOST_CHECK(Consensus::ValidPoWVersion(templ, height, params));
-            if (height >= 64400) BOOST_CHECK_EQUAL(templ & SHA3_VBIT, version & SHA3_VBIT);
+            if (height >= 64360) BOOST_CHECK_EQUAL(templ & SHA3_VBIT, version & SHA3_VBIT);
         }
     }
     CBlockIndex last;
@@ -61,10 +61,10 @@ BOOST_AUTO_TEST_CASE(network_identity_and_activation_defaults)
         int port;
     };
     const Network networks[]{
-        {ChainType::MAIN, "000000000c226a41e70717f6d4fbdcb6bfb4fdc40831ccc87fa9cfdd2c57bff6", 30240, 64400, 38338},
-        {ChainType::TESTNET, "0000000022d1be6a55d804e774153f263f29523ff058cb2a00376362da78a8f6", 2016, 64400, 28338},
-        {ChainType::TESTNET4, "0000000011290b093f8422d064715932d33a17c7ff35a9f965feb3ac73b8dbdc", 2016, 64400, 58338},
-        {ChainType::SIGNET, "0000000002945238d1ab4bcc22adbf6cdd9f3f72c907d298d55d70a885657854", 2016, 64400, 48338},
+        {ChainType::MAIN,     "000000000c226a41e70717f6d4fbdcb6bfb4fdc40831ccc87fa9cfdd2c57bff6", 30240, 64360, 38338},
+        {ChainType::TESTNET,  "0000000022d1be6a55d804e774153f263f29523ff058cb2a00376362da78a8f6", 2016, 64360, 28338},
+        {ChainType::TESTNET4, "0000000011290b093f8422d064715932d33a17c7ff35a9f965feb3ac73b8dbdc", 2016, 64360, 58338},
+        {ChainType::SIGNET,   "0000000002945238d1ab4bcc22adbf6cdd9f3f72c907d298d55d70a885657854", 2016, 64360, 48338},
         {ChainType::REGTEST, "000000004978cc1c47ca1c84eb26c3797691e8a3a5699736ddb57b04e8f947e5", 2016, 4032, 28448},
     };
     for (const auto& network : networks) {
