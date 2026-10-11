@@ -82,8 +82,9 @@ public:
         consensus.CSVHeight = 280;
         consensus.SegwitHeight = 290;
         consensus.SHA3Height = 30'240;          // SHA3-256t PoW Fork Height (15 epochs)
-        consensus.BC3Height = 64'360;           // BC3Hash and ASERT activate together.
+        consensus.BC3Height = 64'360;           // BC3Hash and ASERT activate together
         consensus.nBitsSHA3Height = 0x1d00ffff; // nBits at SHA3-256t fork height (diff=1)
+        consensus.nBitsBC3Height  = 0x1c0ffff0; // nBits at BC3Hash+ASERT fork height (diff=16)
         consensus.MinBIP9WarningHeight = 2306;  // segwit activation height + miner confirmation window
         consensus.powLimit = uint256{"00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"};
         consensus.nPowTargetTimespan = 14 * 24 * 60 * 60; // two weeks
@@ -109,8 +110,8 @@ public:
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].threshold = 1815; // 90%
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].period = 2016;
 
-        consensus.nMinimumChainWork = uint256{"0000000000000000000000000000000000000000000000a80729e09a5aa957f5"};  // Chainwork at block 56950
-        consensus.defaultAssumeValid = uint256{"0000000000001c407126f3c5787d8aba9d1c9f0cae48ac752ebdd2e1921bf969"}; // Block 56950
+        consensus.nMinimumChainWork = uint256{"0000000000000000000000000000000000000000000000a8448741f8e5d4e577"};  // Chainwork at block 64352
+        consensus.defaultAssumeValid = uint256{"00000000000028b1b4ed56bae3247e2bd309b0b882a4cbc928d93a7c673eb1b4"}; // Block 64352
 
         pchMessageStart[0] = 0x8a;
         pchMessageStart[1] = 0x34;
@@ -167,17 +168,31 @@ public:
                 { 30240, uint256{"000000007c535e87764888eaf5d38359e2ba731a9fc075d01448cd90616575ab"}}, // FORK BLOCK - first SHA3-256t block
                 { 38337, uint256{"000000000091a6e8fa13d42afdb70e480aee879b41b3abfabb92575b9925d90c"}},
                 { 43713, uint256{"000000000006e7f0308b7e608890942f9943e09ce4bb346d09a9072163831099"}},
-                { 56950, uint256{"0000000000001c407126f3c5787d8aba9d1c9f0cae48ac752ebdd2e1921bf969"}}
+                { 56950, uint256{"0000000000001c407126f3c5787d8aba9d1c9f0cae48ac752ebdd2e1921bf969"}},
+                { 64352, uint256{"00000000000028b1b4ed56bae3247e2bd309b0b882a4cbc928d93a7c673eb1b4"}}
             }
         };
 
         m_assumeutxo_data = {};
 
+        /* at height 64352: getchaintxstats 2016
+        {
+            "time": 1791557035,
+            "txcount": 588721,
+            "window_final_block_hash": "00000000000028b1b4ed56bae3247e2bd309b0b882a4cbc928d93a7c673eb1b4",
+            "window_final_block_height": 64352,
+            "window_block_count": 2016,
+            "window_interval": 2007472,
+            "window_tx_count": 13572,
+            "txrate": 0.006760741868379733
+        }
+        */
         chainTxData = ChainTxData{
             // Data from RPC at height 56950: `getchaintxstats 2016`.
-            .nTime = 1786886273,
-            .tx_count = 330112,
-            .dTxRate = 0.01129420829309054};
+            .nTime = 1791557035,
+            .tx_count = 588721,
+            .dTxRate = 0.006760741868379733
+        };
 
         // ASERT-safe commitment bound; see doc/bc3/asert-headersync.md.
         m_headers_sync_params = HeadersSyncParams{

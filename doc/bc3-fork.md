@@ -62,12 +62,9 @@ restriction. A historical audit can demonstrate preservation of observed block
 IDs, but cannot prevent a future old-client-valid premature-bit block. Deployment
 must coordinate this reservation before treating the candidate as ready.
 
-## Frozen hash definition
+## Hash definition
 
-The exact supplied Python references and constants are in [bc3/reference](bc3/reference),
-with SHA-256 fingerprints in [source-hashes.json](bc3/reference/source-hashes.json).
-The multi-branch `bc3hash()` function is authoritative. `bc3hash_alt()`,
-`bc3mix_simple()`, and arbitrary-length folding do not select consensus hashing.
+The Python references and constants are in [bc3/reference](bc3/reference).
 
 Let `D` be the ASCII bytes `BC3Hash-BlockHash-Algorithm/BitcoinIII-PoW/2026` and
 `h` the serialized header. Concatenation adds no terminator or extra separator:

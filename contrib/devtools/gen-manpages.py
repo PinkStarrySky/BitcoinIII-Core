@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
+
 # Copyright (c) 2022-present The Bitcoin Core developers
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
+
 import os
 import re
 import subprocess
@@ -125,5 +127,5 @@ with tempfile.NamedTemporaryFile('w', suffix='.h2m') as footer:
     # Call the binaries through help2man to produce a manual page for each of them.
     for (abspath, verstr, _) in versions:
         outname = os.path.join(mandir, os.path.basename(abspath).replace('bitcoinIII', 'bitcoin', 1) + '.1')
-        print(f'Generating {outname}…')
+        print(f"Generating {outname}...")
         subprocess.run([help2man, '-N', '--version-string=' + verstr, '--include=' + footer.name, '-o', outname, abspath], check=True)

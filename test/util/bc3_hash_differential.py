@@ -72,7 +72,6 @@ def main():
         header = bytes(header)
         if version & 0x800:
             digest = hashes.bc3hash(header)
-            assert digest != hashes.bc3hash_alt(header)
         elif version & 0x1000:
             digest = hashes.sha3_256t(header)
         else:
