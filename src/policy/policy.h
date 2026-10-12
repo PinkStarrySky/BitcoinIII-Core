@@ -82,6 +82,10 @@ static const bool DEFAULT_ACCEPT_DATACARRIER = true;
  */
 static const unsigned int MAX_OP_RETURN_RELAY = 83; // MAX_STANDARD_TX_WEIGHT / WITNESS_SCALE_FACTOR;
 /**
+ * Maximum number of OP_RETURN outputs per TX permitted by policy.
+ */
+static const unsigned int MAX_STANDARD_NULLDATA_OUTPUTS = 1;
+/**
  * An extra transaction can be added to a package, as long as it only has one
  * ancestor and is no larger than this. Not really any reason to make this
  * configurable as it doesn't materially change DoS parameters.
