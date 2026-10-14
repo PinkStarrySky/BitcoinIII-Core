@@ -8,8 +8,14 @@ include(CheckCXXSymbolExists)
 check_cxx_symbol_exists(O_CLOEXEC "fcntl.h" HAVE_O_CLOEXEC)
 check_cxx_symbol_exists(fdatasync "unistd.h" HAVE_FDATASYNC)
 check_cxx_symbol_exists(fork "unistd.h" HAVE_DECL_FORK)
-check_cxx_symbol_exists(pipe2 "unistd.h" HAVE_DECL_PIPE2)
 check_cxx_symbol_exists(setsid "unistd.h" HAVE_DECL_SETSID)
+
+if(APPLE)
+  # a newer SDK may expose `pipe2()` even though the OS might lack it - use `pipe()` as a fallback on MacOS
+  set(HAVE_DECL_PIPE2 0)
+else()
+  check_cxx_symbol_exists(pipe2 "unistd.h" HAVE_DECL_PIPE2)
+endif()
 
 if(NOT WIN32)
   include(TestAppendRequiredLibraries)

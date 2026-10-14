@@ -110,8 +110,8 @@ public:
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].threshold = 1815; // 90%
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].period = 2016;
 
-        consensus.nMinimumChainWork = uint256{"0000000000000000000000000000000000000000000000a8448741f8e5d4e577"};  // Chainwork at block 64352
-        consensus.defaultAssumeValid = uint256{"00000000000028b1b4ed56bae3247e2bd309b0b882a4cbc928d93a7c673eb1b4"}; // Block 64352
+        consensus.nMinimumChainWork = uint256{"0000000000000000000000000000000000000000000000a844a211189400f35f"};  // Chainwork at block 64390
+        consensus.defaultAssumeValid = uint256{"000000000dbb2ffe8ccc3561b7db675dbdfe663a66a4a3b7a1bba74a7cc70662"}; // Block 64390
 
         pchMessageStart[0] = 0x8a;
         pchMessageStart[1] = 0x34;
@@ -165,11 +165,14 @@ public:
                 { 22810, uint256{"00000000000003a8c623c46ffb4c99bef3c9b662b6de81364d41be0c56f988cf"}},
                 { 28829, uint256{"000000000000000873d78aa1ca70007bd63a6db79de852f90f935313fe96b199"}},
                 { 30239, uint256{"000000000000000415a74b85128a7dd1dd1fa4205bdc0ef7d155fc377676d230"}}, // Last SHA-256d block
-                { 30240, uint256{"000000007c535e87764888eaf5d38359e2ba731a9fc075d01448cd90616575ab"}}, // FORK BLOCK - first SHA3-256t block
+                { 30240, uint256{"000000007c535e87764888eaf5d38359e2ba731a9fc075d01448cd90616575ab"}}, // SHA3-256t FORK BLOCK - first SHA3-256t block
                 { 38337, uint256{"000000000091a6e8fa13d42afdb70e480aee879b41b3abfabb92575b9925d90c"}},
                 { 43713, uint256{"000000000006e7f0308b7e608890942f9943e09ce4bb346d09a9072163831099"}},
                 { 56950, uint256{"0000000000001c407126f3c5787d8aba9d1c9f0cae48ac752ebdd2e1921bf969"}},
-                { 64352, uint256{"00000000000028b1b4ed56bae3247e2bd309b0b882a4cbc928d93a7c673eb1b4"}}
+                { 64352, uint256{"00000000000028b1b4ed56bae3247e2bd309b0b882a4cbc928d93a7c673eb1b4"}},
+                { 64359, uint256{"00000000000008cc8b3b25f3d32ea394097e8234a340ce2bda1a20cff2ce1992"}}, // last SHA3-256t block
+                { 64360, uint256{"000000000da56f194224134e40a1d3d93fd1aa6bd00d54d3b59b2f1e8c823b06"}}, // BC3Hash + aserti9-2d FORK BLOCK
+                { 64390, uint256{"000000000dbb2ffe8ccc3561b7db675dbdfe663a66a4a3b7a1bba74a7cc70662"}}
             }
         };
 
@@ -188,7 +191,7 @@ public:
         }
         */
         chainTxData = ChainTxData{
-            // Data from RPC at height 56950: `getchaintxstats 2016`.
+            // Data from RPC at height 64352: `getchaintxstats 2016`.
             .nTime = 1791557035,
             .tx_count = 588721,
             .dTxRate = 0.006760741868379733
