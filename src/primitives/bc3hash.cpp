@@ -138,6 +138,24 @@ std::size_t selected_budget = DEFAULT_CACHE_MIB;
 bool frozen = false;
 std::atomic<Cache*> published{nullptr};
 thread_local const Memo* current_memo = nullptr;
+// Known-answer checks use raw digest byte order, not uint256 display order.
+// The constants were computed with the Python reference.
+// Raw library API used here: HashCached/GetHash would recurse into Instance.
+void CheckKnownAnswers()
+{
+    const bc3::Block512 zero{};
+    if (bc3::hex(bc3::bc3mix512(zero)) !=
+        "92840aa612dc4108a72ecfec159db4166fa15b82f1646dc126a170a8664a3a54") {
+        throw std::runtime_error("BC3Mix startup self-test failed; refusing to run this binary");
+    }
+    Serialized header;
+    for (std::size_t i = 0; i < header.size(); ++i) header[i] = static_cast<std::uint8_t>(i);
+    WriteLE32(header.data(), 0x20000800U);
+    if (bc3::hex(bc3::bc3hash(header.data(), header.size())) !=
+        "8ac68f8041fc6f33b708ee9cb86341c3b1595af0d284cbd778e4653998e92b5d") {
+        throw std::runtime_error("BC3Hash startup self-test failed; refusing to run this binary");
+    }
+}
 Cache& Instance()
 {
     static std::unique_ptr<Cache> instance = [] {
@@ -145,6 +163,7 @@ Cache& Instance()
         frozen = true;
         bc3::configure(selected_mode == "fast" ? bc3::Mode::fast : bc3::Mode::compact);
         bc3::initialize();
+        CheckKnownAnswers();
         auto result = std::make_unique<Cache>(selected_budget << 20);
         published.store(result.get(), std::memory_order_release);
         return result;

@@ -10,4 +10,6 @@ target_include_directories(bitcoin_bc3 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/includ
 target_link_libraries(bitcoin_bc3 PRIVATE core_interface secp256k1)
 # Local arithmetic benefits materially from inlining at -O3; no host-specific
 # instructions are selected by this target, preserving portable binaries.
-target_compile_options(bitcoin_bc3 PRIVATE $<$<CONFIG:Release>:-O3> $<$<CONFIG:RelWithDebInfo>:-O3>)
+# target_compile_options(bitcoin_bc3 PRIVATE $<$<CONFIG:Release>:-O3> $<$<CONFIG:RelWithDebInfo>:-O3>)
+# ########
+# Honor the project's selected optimization level. No override of a release builder's -O2 with a target-local -O3.
