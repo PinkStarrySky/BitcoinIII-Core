@@ -27,6 +27,8 @@ MAX_REPLACEMENT_LIMIT = 100
 class ReplaceByFeeTest(BitcoinTestFramework):
     def set_test_params(self):
         self.num_nodes = 2
+        # Test-only opt-in for oversized OP_RETURN padding; standardness stays enabled.
+        self.extra_args = [["-datacarriersize=100000"] for _ in range(self.num_nodes)]
         self.uses_wallet = None
 
     def run_test(self):
@@ -500,7 +502,7 @@ class ReplaceByFeeTest(BitcoinTestFramework):
         for incremental_setting in (0, 5, 10, 50, 100, 234, 1000, 5000, 21000):
             incremental_setting_decimal = incremental_setting / Decimal(COIN)
             self.log.info(f"-> Test -incrementalrelayfee={incremental_setting:.8f}sat/kvB...")
-            self.restart_node(0, extra_args=[f"-incrementalrelayfee={incremental_setting_decimal:.8f}", "-persistmempool=0"])
+            self.restart_node(0, extra_args=["-datacarriersize=100000", f"-incrementalrelayfee={incremental_setting_decimal:.8f}", "-persistmempool=0"])
 
             # When incremental relay feerate is higher than min relay feerate, min relay feerate is automatically increased.
             min_relay_feerate = node.getmempoolinfo()["minrelaytxfee"]

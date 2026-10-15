@@ -136,6 +136,12 @@ def script_to_p2sh_p2wsh_script(script):
     return script_to_p2sh_script(p2shscript)
 
 def bulk_vout(tx, target_vsize):
+    """Pad the final OP_RETURN output to reach target_vsize.
+
+    Submitting the result may require an explicit -datacarriersize override
+    on the test nodes, including restarts. BC3 defaults to 83 script bytes.
+    The transaction must still have at most one NULL_DATA output.
+    """
     if target_vsize < tx.get_vsize():
         raise RuntimeError(f"target_vsize {target_vsize} is less than transaction virtual size {tx.get_vsize()}")
     # determine number of needed padding bytes

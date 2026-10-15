@@ -449,8 +449,10 @@ class RPCPackagesTest(BitcoinTestFramework):
 
         # Make chain of two transactions where parent doesn't make minfee threshold
         # but child is too high fee
-        # Lower mempool limit to make it easier to fill_mempool
+        # Lower the mempool limit and allow the oversized OP_RETURN padding
+        # used by fill_mempool(). Other subtests retain the default policy.
         self.restart_node(0, extra_args=[
+            "-datacarriersize=100000",
             "-maxmempool=5",
             "-persistmempool=0",
         ])

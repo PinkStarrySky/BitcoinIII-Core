@@ -48,7 +48,9 @@ class MaxUploadTest(BitcoinTestFramework):
     def set_test_params(self):
         self.setup_clean_chain = True
         self.num_nodes = 1
+        # Test-only opt-in for oversized OP_RETURN padding; standardness stays enabled.
         self.extra_args = [[
+            "-datacarriersize=100000",
             f"-maxuploadtarget={UPLOAD_TARGET_MB}M",
         ]]
 
@@ -166,7 +168,7 @@ class MaxUploadTest(BitcoinTestFramework):
         self.nodes[0].disconnect_p2ps()
 
         self.log.info("Restarting node 0 with download permission, bloom filter support and 1MB maxuploadtarget")
-        self.restart_node(0, ["-whitelist=download@127.0.0.1", "-peerbloomfilters", "-maxuploadtarget=1"])
+        self.restart_node(0, ["-datacarriersize=100000", "-whitelist=download@127.0.0.1", "-peerbloomfilters", "-maxuploadtarget=1"])
         # Total limit isn't reached after restart, but 1 MB is too small to serve historical blocks
         self.assert_uploadtarget_state(target_reached=False, serve_historical_blocks=False)
 

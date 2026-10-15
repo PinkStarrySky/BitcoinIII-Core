@@ -32,7 +32,9 @@ class PackageRBFTest(BitcoinTestFramework):
         self.num_nodes = 2
         self.setup_clean_chain = True
         # Required for fill_mempool()
+        # Test-only opt-in for oversized OP_RETURN padding; standardness stays enabled.
         self.extra_args = [[
+            "-datacarriersize=100000",
             "-maxmempool=5",
         ]] * self.num_nodes
 

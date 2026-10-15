@@ -42,6 +42,8 @@ def cleanup(func):
 class MempoolClusterTest(BitcoinTestFramework):
     def set_test_params(self):
         self.num_nodes = 1
+        # Test-only opt-in for oversized OP_RETURN padding; standardness stays enabled.
+        self.extra_args = [["-datacarriersize=100000"] for _ in range(self.num_nodes)]
 
     def add_chain_cluster(self, node, cluster_count, target_vsize=None):
         """Create a cluster of transactions, with the count specified.
@@ -398,7 +400,7 @@ class MempoolClusterTest(BitcoinTestFramework):
 
         for cluster_size_limit_kvb in [10, 20, 33, 100, DEFAULT_CLUSTER_SIZE_LIMIT_KVB]:
             self.log.info(f"-> Resetting node with -limitclustersize={cluster_size_limit_kvb}")
-            self.restart_node(0, extra_args=[f"-limitclustersize={cluster_size_limit_kvb}"])
+            self.restart_node(0, extra_args=["-datacarriersize=100000", f"-limitclustersize={cluster_size_limit_kvb}"])
 
             cluster_size_limit = cluster_size_limit_kvb * 1000
             self.test_cluster_size_limit(cluster_size_limit)
@@ -406,7 +408,7 @@ class MempoolClusterTest(BitcoinTestFramework):
 
         for cluster_count_limit in [4, 10, 16, 32, DEFAULT_CLUSTER_LIMIT]:
             self.log.info(f"-> Resetting node with -limitclustercount={cluster_count_limit}")
-            self.restart_node(0, extra_args=[f"-limitclustercount={cluster_count_limit}"])
+            self.restart_node(0, extra_args=["-datacarriersize=100000", f"-limitclustercount={cluster_count_limit}"])
 
             self.test_cluster_count_limit(cluster_count_limit)
             if cluster_count_limit > 10:

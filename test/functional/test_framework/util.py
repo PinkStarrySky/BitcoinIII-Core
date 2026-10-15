@@ -679,6 +679,9 @@ def check_node_connections(*, node, num_in, num_out):
 # Create large OP_RETURN txouts that can be appended to a transaction
 # to make it large (helper for constructing large transactions). The
 # total serialized size of the txouts is about 66k vbytes.
+# Tests submitting these transactions must explicitly raise -datacarriersize
+# (including on restarts); BC3 defaults to 83 script bytes. This helper
+# creates a single NULL_DATA output, preserving the output-count limit.
 def gen_return_txouts():
     from .messages import CTxOut
     from .script import CScript, OP_RETURN

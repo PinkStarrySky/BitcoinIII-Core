@@ -76,7 +76,9 @@ class PackageRelayTest(BitcoinTestFramework):
     def set_test_params(self):
         self.setup_clean_chain = True
         self.num_nodes = 1
+        # Test-only opt-in for oversized OP_RETURN padding; standardness stays enabled.
         self.extra_args = [[
+            "-datacarriersize=100000",
             "-maxmempool=5",
         ]]
 

@@ -20,7 +20,9 @@ from test_framework.wallet import MiniWallet
 class BlocksXORTest(BitcoinTestFramework):
     def set_test_params(self):
         self.num_nodes = 1
+        # Test-only opt-in for oversized OP_RETURN padding; standardness stays enabled.
         self.extra_args = [[
+            "-datacarriersize=100000",
             '-blocksxor=1',
             '-fastprune=1',             # use smaller block files
         ]]
@@ -55,7 +57,7 @@ class BlocksXORTest(BitcoinTestFramework):
 
         self.log.info("Delete XOR key, restart node with '-blocksxor=0', check blk*.dat/rev*.dat file integrity")
         node.blocks_key_path.unlink()
-        self.start_node(0, extra_args=['-blocksxor=0'])
+        self.start_node(0, extra_args=["-datacarriersize=100000", '-blocksxor=0'])
         # checklevel=2 -> verify block validity + undo data
         # nblocks=0    -> verify all blocks
         node.verifychain(checklevel=2, nblocks=0)

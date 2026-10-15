@@ -37,6 +37,7 @@
 
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 
 #include <boost/test/unit_test.hpp>
@@ -764,12 +765,13 @@ BOOST_AUTO_TEST_CASE(test_IsStandard)
     CKey key = GenerateRandomKey();
     t.vout[0].scriptPubKey = GetScriptForDestination(PKHash(key.GetPubKey()));
 
-    constexpr auto CheckIsStandard = [](const auto& t, const unsigned int max_op_return_relay = MAX_OP_RETURN_RELAY) {
+    constexpr auto CheckIsStandard = [](const auto& t, const std::optional<unsigned int> max_op_return_relay = MAX_OP_RETURN_RELAY) {
         std::string reason;
-        BOOST_CHECK(IsStandardTx(CTransaction{t}, max_op_return_relay, g_bare_multi, g_dust, reason));
+        BOOST_CHECK_MESSAGE(IsStandardTx(CTransaction{t}, max_op_return_relay, g_bare_multi, g_dust, reason),
+                            "Unexpected rejection: " << reason);
         BOOST_CHECK(reason.empty());
     };
-    constexpr auto CheckIsNotStandard = [](const auto& t, const std::string& reason_in, const unsigned int max_op_return_relay = MAX_OP_RETURN_RELAY) {
+    constexpr auto CheckIsNotStandard = [](const auto& t, const std::string& reason_in, const std::optional<unsigned int> max_op_return_relay = MAX_OP_RETURN_RELAY) {
         std::string reason;
         BOOST_CHECK(!IsStandardTx(CTransaction{t}, max_op_return_relay, g_bare_multi, g_dust, reason));
         BOOST_CHECK_EQUAL(reason_in, reason);
@@ -825,17 +827,29 @@ BOOST_AUTO_TEST_CASE(test_IsStandard)
     t.vout[0].scriptPubKey = CScript() << OP_1;
     CheckIsNotStandard(t, "scriptpubkey");
 
-    // Custom 83-byte TxoutType::NULL_DATA (standard with max_op_return_relay of 83)
-    t.vout[0].scriptPubKey = CScript() << OP_RETURN << "04678afdb0fe5548271967f1a67130b7105cd6a828e03909a67962e0ea1f61deb649f6bc3f4cef3804678afdb0fe5548271967f1a67130b7105cd6a828e03909a67962e0ea1f61deb649f6bc3f4cef38"_hex;
-    BOOST_CHECK_EQUAL(83, t.vout[0].scriptPubKey.size());
+    // BC3 uses the pre-v30 default: 83 script bytes, not 83 payload bytes.
+    BOOST_CHECK_EQUAL(MAX_OP_RETURN_RELAY, 83U);
+    t.vout.resize(1);
+    t.vout[0].nValue = 0;
+    t.vout[0].scriptPubKey = CScript() << OP_RETURN << std::vector<unsigned char>(80, 0);
+    BOOST_CHECK_EQUAL(t.vout[0].scriptPubKey.size(), 83U);
+    CheckIsStandard(t);
     CheckIsStandard(t, /*max_op_return_relay=*/83);
-
-    // Non-standard if max_op_return_relay datacarrier arg is one less
     CheckIsNotStandard(t, "datacarrier", /*max_op_return_relay=*/82);
+
+    // One additional payload byte exceeds the default, but the size limit
+    // remains configurable. Raising it must not raise the output-count limit.
+    t.vout[0].scriptPubKey = CScript() << OP_RETURN << std::vector<unsigned char>(81, 0);
+    BOOST_CHECK_EQUAL(t.vout[0].scriptPubKey.size(), 84U);
+    CheckIsNotStandard(t, "datacarrier");
+    CheckIsStandard(t, /*max_op_return_relay=*/84);
 
     // Data payload can be encoded in any way...
     t.vout[0].scriptPubKey = CScript() << OP_RETURN << ""_hex;
+    BOOST_CHECK_EQUAL(t.vout[0].scriptPubKey.size(), 2U);
     CheckIsStandard(t);
+    CheckIsStandard(t, /*max_op_return_relay=*/2);
+    CheckIsNotStandard(t, "datacarrier", /*max_op_return_relay=*/1);
     t.vout[0].scriptPubKey = CScript() << OP_RETURN << "00"_hex << "01"_hex;
     CheckIsStandard(t);
     // OP_RESERVED *is* considered to be a PUSHDATA type opcode by IsPushOnly()!
@@ -848,33 +862,45 @@ BOOST_AUTO_TEST_CASE(test_IsStandard)
     t.vout[0].scriptPubKey = CScript() << OP_RETURN << OP_RETURN;
     CheckIsNotStandard(t, "scriptpubkey");
 
-    // TxoutType::NULL_DATA w/o PUSHDATA
+    // Bare OP_RETURN still uses one script byte. A zero limit and a
+    // disabled optional limit must reject it, but a one-byte limit permits it.
     t.vout.resize(1);
     t.vout[0].scriptPubKey = CScript() << OP_RETURN;
+    BOOST_CHECK_EQUAL(t.vout[0].scriptPubKey.size(), 1U);
     CheckIsStandard(t);
+    CheckIsStandard(t, /*max_op_return_relay=*/1);
+    CheckIsNotStandard(t, "datacarrier", /*max_op_return_relay=*/0);
+    CheckIsNotStandard(t, "datacarrier", std::nullopt);
 
-    // Multiple TxoutType::NULL_DATA are permitted
-    t.vout.resize(2);
-    t.vout[0].scriptPubKey = CScript() << OP_RETURN << "04678afdb0fe5548271967f1a67130b7105cd6a828e03909a67962e0ea1f61deb649f6bc3f4cef38"_hex;
-    t.vout[0].nValue = 0;
-    t.vout[1].scriptPubKey = CScript() << OP_RETURN << "04678afdb0fe5548271967f1a67130b7105cd6a828e03909a67962e0ea1f61deb649f6bc3f4cef38"_hex;
-    t.vout[1].nValue = 0;
+    // Multiple NULL_DATA outputs are non-standard even when every output
+    // and their combined size fit the configured budget. This isolates the
+    // count rule from size rejection and does not depend on check ordering.
+    const CScript bare_return{CScript() << OP_RETURN};
+    const CScript small_return{CScript() << OP_RETURN << std::vector<unsigned char>(40, 0)};
+    const CScript full_return{CScript() << OP_RETURN << std::vector<unsigned char>(80, 0)};
+    for (const auto& first : {bare_return, small_return, full_return}) {
+        for (const auto& second : {bare_return, small_return, full_return}) {
+            t.vout = {CTxOut{0, first}, CTxOut{0, second}};
+            CheckIsNotStandard(t, "multi-op-return", /*max_op_return_relay=*/256);
+        }
+    }
+
+    // Two bare OP_RETURN outputs fit the 83-byte default but are still forbidden.
+    t.vout = {CTxOut{0, bare_return}, CTxOut{0, bare_return}};
+    CheckIsNotStandard(t, "multi-op-return");
+
+    // Ordinary outputs do not count toward the NULL_DATA output limit.
+    const CScript payment{CScript() << OP_DUP << OP_HASH160 << std::vector<unsigned char>(20, 0)
+                                   << OP_EQUALVERIFY << OP_CHECKSIG};
+    t.vout = {CTxOut{0, bare_return}, CTxOut{90 * CENT, payment}};
     CheckIsStandard(t);
+    t.vout.emplace_back(0, bare_return);
+    CheckIsNotStandard(t, "multi-op-return");
 
-    t.vout[0].scriptPubKey = CScript() << OP_RETURN << "04678afdb0fe5548271967f1a67130b7105cd6a828e03909a67962e0ea1f61deb649f6bc3f4cef38"_hex;
-    t.vout[1].scriptPubKey = CScript() << OP_RETURN;
-    CheckIsStandard(t);
-
-    t.vout[0].scriptPubKey = CScript() << OP_RETURN;
-    t.vout[1].scriptPubKey = CScript() << OP_RETURN;
-    CheckIsStandard(t);
-
-    t.vout[0].scriptPubKey = CScript() << OP_RETURN << "04678afdb0fe5548271967f1a67130b7105cd6a828e03909a67962e0ea1f61deb649f6bc3f4cef3804678afdb0fe5548271967f1a67130b7105cd6a828e03909a67962e0ea1f61deb649f6bc3f4cef38"_hex;
-    t.vout[1].scriptPubKey = CScript() << OP_RETURN << "04678afdb0fe5548271967f1a67130b7105cd6a828e03909a67962e0ea1f61deb649f6bc3f4cef3804678afdb0fe5548271967f1a67130b7105cd6a828e03909a67962e0ea1f61deb649f6bc3f4cef38"_hex;
-    const auto datacarrier_size = t.vout[0].scriptPubKey.size() + t.vout[1].scriptPubKey.size();
-    CheckIsStandard(t); // Default max relay should never trigger
-    CheckIsStandard(t, /*max_op_return_relay=*/datacarrier_size);
-    CheckIsNotStandard(t, "datacarrier", /*max_op_return_relay=*/datacarrier_size-1);
+    // Disabling data relay does not reject transactions with no NULL_DATA output.
+    t.vout = {CTxOut{90 * CENT, payment}};
+    CheckIsStandard(t, /*max_op_return_relay=*/0);
+    CheckIsStandard(t, std::nullopt);
 
     // Check large scriptSig (non-standard if size is >1650 bytes)
     t.vout.resize(1);
