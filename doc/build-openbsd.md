@@ -34,7 +34,7 @@ See [dependencies.md](dependencies.md) for a complete overview.
 ### 2. Clone BitcoinIII Repo
 Clone the BitcoinIII Core repository to a directory. All build scripts and commands will run from this directory.
 ``` bash
-git clone https://github.com/PinkStarrySky/BitcoinIII-Core.git bitcoinIII
+git clone https://gitlab.com/bitcoiniii/bitcoiniii-core.git bitcoinIII
 ```
 
 ### 3. Install Optional Dependencies

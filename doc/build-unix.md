@@ -210,7 +210,7 @@ Setup and Build Example: Arch Linux
 This example lists the steps necessary to setup and build a command line only distribution of the latest changes on Arch Linux:
 
     pacman --sync --needed capnproto cmake boost gcc git libevent make python sqlite
-    git clone https://github.com/PinkStarrySky/BitcoinIII-Core.git bitcoinIII
+    git clone https://gitlab.com/bitcoiniii/bitcoiniii-core.git bitcoinIII
     cd bitcoinIII/
     cmake -B build
     cmake --build build

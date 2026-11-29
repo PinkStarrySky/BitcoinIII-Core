@@ -7,7 +7,7 @@ BC3Hash proof-of-work and aserti9-2d difficulty transition at mainnet height 64,
 
 Project: https://bc3.network/
 
-Source and issue tracker: https://github.com/PinkStarrySky/BitcoinIII-Core
+Source and issue tracker: https://gitlab.com/bitcoiniii/bitcoiniii-core
 
 What is BitcoinIII Core?
 ------------------------

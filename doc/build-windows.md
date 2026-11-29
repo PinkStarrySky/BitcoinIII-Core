@@ -39,7 +39,7 @@ If you want to build the Windows installer using the `deploy` build target, you 
 
 Acquire the source in the usual way:
 
-    git clone https://github.com/PinkStarrySky/BitcoinIII-Core.git bitcoinIII
+    git clone https://gitlab.com/bitcoiniii/bitcoiniii-core.git bitcoinIII
     cd bitcoinIII
 
 Note that for WSL the BitcoinIII Core source path MUST be somewhere in the default mount file system, for

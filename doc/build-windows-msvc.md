@@ -49,7 +49,7 @@ winget install python3
 Clone the BitcoinIII Core repository to a directory. All build scripts and commands will run from this directory.
 
 ```powershell
-git clone https://github.com/PinkStarrySky/BitcoinIII-Core.git bitcoinIII
+git clone https://gitlab.com/bitcoiniii/bitcoiniii-core.git bitcoinIII
 ```
 
 
