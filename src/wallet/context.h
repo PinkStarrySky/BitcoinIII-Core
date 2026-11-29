@@ -1,9 +1,9 @@
-// Copyright (c) 2020-2021 The BitcoinIII Core developers
+// Copyright (c) 2020-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_WALLET_CONTEXT_H
-#define BITCOINIII_WALLET_CONTEXT_H
+#ifndef BITCOIN_WALLET_CONTEXT_H
+#define BITCOIN_WALLET_CONTEXT_H
 
 #include <sync.h>
 
@@ -51,4 +51,4 @@ struct WalletContext {
 };
 } // namespace wallet
 
-#endif // BITCOINIII_WALLET_CONTEXT_H
+#endif // BITCOIN_WALLET_CONTEXT_H

@@ -1,9 +1,9 @@
-// Copyright (c) 2022 The BitcoinIII Core developers
+// Copyright (c) 2022-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_NODE_EVICTION_H
-#define BITCOINIII_NODE_EVICTION_H
+#ifndef BITCOIN_NODE_EVICTION_H
+#define BITCOIN_NODE_EVICTION_H
 
 #include <node/connection_types.h>
 #include <net_permissions.h>
@@ -66,4 +66,4 @@ struct NodeEvictionCandidate {
  */
 void ProtectEvictionCandidatesByRatio(std::vector<NodeEvictionCandidate>& vEvictionCandidates);
 
-#endif // BITCOINIII_NODE_EVICTION_H
+#endif // BITCOIN_NODE_EVICTION_H

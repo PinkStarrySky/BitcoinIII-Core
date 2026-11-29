@@ -1,9 +1,9 @@
-// Copyright (c) 2022 The BitcoinIII Core developers
+// Copyright (c) 2022-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_NODE_MEMPOOL_PERSIST_H
-#define BITCOINIII_NODE_MEMPOOL_PERSIST_H
+#ifndef BITCOIN_NODE_MEMPOOL_PERSIST_H
+#define BITCOIN_NODE_MEMPOOL_PERSIST_H
 
 #include <util/fs.h>
 
@@ -31,4 +31,4 @@ bool LoadMempool(CTxMemPool& pool, const fs::path& load_path,
 } // namespace node
 
 
-#endif // BITCOINIII_NODE_MEMPOOL_PERSIST_H
+#endif // BITCOIN_NODE_MEMPOOL_PERSIST_H

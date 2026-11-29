@@ -1,9 +1,9 @@
-// Copyright (c) 2019-2020 The BitcoinIII Core developers
+// Copyright (c) 2019-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_SCRIPT_KEYORIGIN_H
-#define BITCOINIII_SCRIPT_KEYORIGIN_H
+#ifndef BITCOIN_SCRIPT_KEYORIGIN_H
+#define BITCOIN_SCRIPT_KEYORIGIN_H
 
 #include <serialize.h>
 #include <vector>
@@ -46,4 +46,4 @@ struct KeyOriginInfo
     }
 };
 
-#endif // BITCOINIII_SCRIPT_KEYORIGIN_H
+#endif // BITCOIN_SCRIPT_KEYORIGIN_H

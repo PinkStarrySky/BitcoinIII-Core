@@ -1,4 +1,4 @@
-// Copyright (c) 2017-2022 The BitcoinIII Core developers
+// Copyright (c) 2017-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
@@ -7,11 +7,12 @@
 #include <crypto/chacha20.h>
 #include <crypto/common.h>
 #include <hash.h>
+#include <span.h>
+#include <uint256.h>
 #include <util/check.h>
 
 #include <bit>
-#include <cassert>
-#include <cstdio>
+#include <cstring>
 #include <limits>
 
 namespace {
@@ -385,9 +386,9 @@ Num3072 Num3072::GetInverse() const
     // Compute a modular inverse based on a variant of the safegcd algorithm:
     // - Paper: https://gcd.cr.yp.to/papers.html
     // - Inspired by this code in libsecp256k1:
-    //   https://github.com/bitcoinIII-core/secp256k1/blob/master/src/modinv32_impl.h
+    //   https://github.com/bitcoin-core/secp256k1/blob/master/src/modinv32_impl.h
     // - Explanation of the algorithm:
-    //   https://github.com/bitcoinIII-core/secp256k1/blob/master/doc/safegcd_implementation.md
+    //   https://github.com/bitcoin-core/secp256k1/blob/master/doc/safegcd_implementation.md
 
     // Local variables d, e, f, g:
     // - f and g are the variables whose gcd we compute (despite knowing the answer is 1):
@@ -532,7 +533,7 @@ void Num3072::ToBytes(unsigned char (&out)[BYTE_SIZE]) {
     }
 }
 
-Num3072 MuHash3072::ToNum3072(Span<const unsigned char> in) {
+Num3072 MuHash3072::ToNum3072(std::span<const unsigned char> in) {
     unsigned char tmp[Num3072::BYTE_SIZE];
 
     uint256 hashed_in{(HashWriter{} << in).GetSHA256()};
@@ -543,7 +544,7 @@ Num3072 MuHash3072::ToNum3072(Span<const unsigned char> in) {
     return out;
 }
 
-MuHash3072::MuHash3072(Span<const unsigned char> in) noexcept
+MuHash3072::MuHash3072(std::span<const unsigned char> in) noexcept
 {
     m_numerator = ToNum3072(in);
 }
@@ -573,12 +574,12 @@ MuHash3072& MuHash3072::operator/=(const MuHash3072& div) noexcept
     return *this;
 }
 
-MuHash3072& MuHash3072::Insert(Span<const unsigned char> in) noexcept {
+MuHash3072& MuHash3072::Insert(std::span<const unsigned char> in) noexcept {
     m_numerator.Multiply(ToNum3072(in));
     return *this;
 }
 
-MuHash3072& MuHash3072::Remove(Span<const unsigned char> in) noexcept {
+MuHash3072& MuHash3072::Remove(std::span<const unsigned char> in) noexcept {
     m_denominator.Multiply(ToNum3072(in));
     return *this;
 }

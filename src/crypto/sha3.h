@@ -1,14 +1,13 @@
-// Copyright (c) 2020-2022 The BitcoinIII Core developers
+// Copyright (c) 2020-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_CRYPTO_SHA3_H
-#define BITCOINIII_CRYPTO_SHA3_H
+#ifndef BITCOIN_CRYPTO_SHA3_H
+#define BITCOIN_CRYPTO_SHA3_H
 
-#include <span.h>
-
+#include <cstdint>
 #include <cstdlib>
-#include <stdint.h>
+#include <span>
 
 //! The Keccak-f[1600] transform.
 void KeccakF(uint64_t (&st)[25]);
@@ -33,34 +32,9 @@ public:
     static constexpr size_t OUTPUT_SIZE = 32;
 
     SHA3_256() = default;
-    SHA3_256& Write(Span<const unsigned char> data);
-    SHA3_256& Finalize(Span<unsigned char> output);
+    SHA3_256& Write(std::span<const unsigned char> data);
+    SHA3_256& Finalize(std::span<unsigned char> output);
     SHA3_256& Reset();
 };
 
-class CSHA3_256
-{
-private:
-    uint64_t m_state[25] = {0};
-    unsigned char m_buffer[8];
-    unsigned m_bufsize = 0;
-    unsigned m_pos = 0;
-
-    //! Sponge rate in bits.
-    static constexpr unsigned RATE_BITS = 1088;
-
-    //! Sponge rate expressed as a multiple of the buffer size.
-    static constexpr unsigned RATE_BUFFERS = RATE_BITS / (8 * sizeof(m_buffer));
-
-    static_assert(RATE_BITS % (8 * sizeof(m_buffer)) == 0, "Rate must be a multiple of 8 bytes");
-
-public:
-    static constexpr size_t OUTPUT_SIZE = 32;
-
-    CSHA3_256() = default;
-    CSHA3_256& Write(const unsigned char *data, uint64_t len);
-    CSHA3_256& Finalize(unsigned char *output); // output must be of size 32
-    CSHA3_256& Reset();
-};
-
-#endif // BITCOINIII_CRYPTO_SHA3_H
+#endif // BITCOIN_CRYPTO_SHA3_H

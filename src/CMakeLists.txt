@@ -1,10 +1,10 @@
-# Copyright (c) 2023-present The BitcoinIII Core developers
+# Copyright (c) 2023-present The Bitcoin Core developers
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or https://opensource.org/license/mit/.
 
 include(AddWindowsResources)
 
-configure_file(${PROJECT_SOURCE_DIR}/cmake/bitcoinIII-build-config.h.in bitcoinIII-build-config.h USE_SOURCE_PERMISSIONS @ONLY)
+configure_file(${PROJECT_SOURCE_DIR}/cmake/bitcoin-build-config.h.in bitcoin-build-config.h USE_SOURCE_PERMISSIONS @ONLY)
 include_directories(${CMAKE_CURRENT_BINARY_DIR} ${CMAKE_CURRENT_SOURCE_DIR})
 
 #=============================
@@ -19,54 +19,12 @@ include(../cmake/crc32c.cmake)
 include(../cmake/leveldb.cmake)
 include(../cmake/minisketch.cmake)
 add_subdirectory(univalue)
-#=============================
-# secp256k1 subtree
-#=============================
-message("")
-message("Configuring secp256k1 subtree...")
-set(SECP256K1_DISABLE_SHARED ON CACHE BOOL "" FORCE)
-set(SECP256K1_ENABLE_MODULE_ECDH OFF CACHE BOOL "" FORCE)
-set(SECP256K1_ENABLE_MODULE_RECOVERY ON CACHE BOOL "" FORCE)
-set(SECP256K1_ENABLE_MODULE_MUSIG OFF CACHE BOOL "" FORCE)
-set(SECP256K1_BUILD_BENCHMARK OFF CACHE BOOL "" FORCE)
-set(SECP256K1_BUILD_TESTS ${BUILD_TESTS} CACHE BOOL "" FORCE)
-set(SECP256K1_BUILD_EXHAUSTIVE_TESTS ${BUILD_TESTS} CACHE BOOL "" FORCE)
-if(NOT BUILD_TESTS)
-  # Always skip the ctime tests, if we are building no other tests.
-  # Otherwise, they are built if Valgrind is available. See SECP256K1_VALGRIND.
-  set(SECP256K1_BUILD_CTIME_TESTS ${BUILD_TESTS} CACHE BOOL "" FORCE)
+if (ENABLE_IPC AND NOT WITH_EXTERNAL_LIBMULTIPROCESS)
+  include(../cmake/libmultiprocess.cmake)
+  add_libmultiprocess(ipc/libmultiprocess)
 endif()
-set(SECP256K1_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-include(GetTargetInterface)
-# -fsanitize and related flags apply to both C++ and C,
-# so we can pass them down to libsecp256k1 as CFLAGS and LDFLAGS.
-get_target_interface(SECP256K1_APPEND_CFLAGS "" sanitize_interface COMPILE_OPTIONS)
-string(STRIP "${SECP256K1_APPEND_CFLAGS} ${APPEND_CPPFLAGS}" SECP256K1_APPEND_CFLAGS)
-string(STRIP "${SECP256K1_APPEND_CFLAGS} ${APPEND_CFLAGS}" SECP256K1_APPEND_CFLAGS)
-set(SECP256K1_APPEND_CFLAGS ${SECP256K1_APPEND_CFLAGS} CACHE STRING "" FORCE)
-get_target_interface(SECP256K1_APPEND_LDFLAGS "" sanitize_interface LINK_OPTIONS)
-string(STRIP "${SECP256K1_APPEND_LDFLAGS} ${APPEND_LDFLAGS}" SECP256K1_APPEND_LDFLAGS)
-set(SECP256K1_APPEND_LDFLAGS ${SECP256K1_APPEND_LDFLAGS} CACHE STRING "" FORCE)
-# We want to build libsecp256k1 with the most tested RelWithDebInfo configuration.
-enable_language(C)
-foreach(config IN LISTS CMAKE_BUILD_TYPE CMAKE_CONFIGURATION_TYPES)
-  if(config STREQUAL "")
-    continue()
-  endif()
-  string(TOUPPER "${config}" config)
-  set(CMAKE_C_FLAGS_${config} "${CMAKE_C_FLAGS_RELWITHDEBINFO}")
-endforeach()
-# If the CFLAGS environment variable is defined during building depends
-# and configuring this build system, its content might be duplicated.
-if(DEFINED ENV{CFLAGS})
-  deduplicate_flags(CMAKE_C_FLAGS)
-endif()
-set(CMAKE_EXPORT_COMPILE_COMMANDS OFF)
-add_subdirectory(secp256k1)
-set_target_properties(secp256k1 PROPERTIES
-  EXCLUDE_FROM_ALL TRUE
-)
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+include(../cmake/secp256k1.cmake)
+add_secp256k1(secp256k1)
 
 # Set top-level target output locations.
 if(NOT CMAKE_RUNTIME_OUTPUT_DIRECTORY)
@@ -80,31 +38,32 @@ if(NOT CMAKE_ARCHIVE_OUTPUT_DIRECTORY)
 endif()
 
 add_custom_target(generate_build_info
-  BYPRODUCTS ${PROJECT_BINARY_DIR}/src/bitcoinIII-build-info.h
-  COMMAND ${CMAKE_COMMAND} -DBUILD_INFO_HEADER_PATH=${PROJECT_BINARY_DIR}/src/bitcoinIII-build-info.h -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -P ${PROJECT_SOURCE_DIR}/cmake/script/GenerateBuildInfo.cmake
-  COMMENT "Generating bitcoinIII-build-info.h"
+  BYPRODUCTS ${PROJECT_BINARY_DIR}/src/bitcoin-build-info.h
+  COMMAND ${CMAKE_COMMAND} -DBUILD_INFO_HEADER_PATH=${PROJECT_BINARY_DIR}/src/bitcoin-build-info.h -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -P ${PROJECT_SOURCE_DIR}/cmake/script/GenerateBuildInfo.cmake
+  COMMENT "Generating bitcoin-build-info.h"
   VERBATIM
 )
-add_library(bitcoinIII_clientversion STATIC EXCLUDE_FROM_ALL
+add_library(bitcoin_clientversion STATIC
   clientversion.cpp
 )
-target_link_libraries(bitcoinIII_clientversion
+target_link_libraries(bitcoin_clientversion
   PRIVATE
     core_interface
 )
-add_dependencies(bitcoinIII_clientversion generate_build_info)
+add_dependencies(bitcoin_clientversion generate_build_info)
 
 add_subdirectory(crypto)
 add_subdirectory(util)
-if(WITH_MULTIPROCESS)
+if(ENABLE_IPC)
   add_subdirectory(ipc)
 endif()
 
-add_library(bitcoinIII_consensus STATIC EXCLUDE_FROM_ALL
+add_library(bitcoin_consensus STATIC EXCLUDE_FROM_ALL
   arith_uint256.cpp
   consensus/merkle.cpp
   consensus/tx_check.cpp
   hash.cpp
+  primitives/bc3hash.cpp
   primitives/block.cpp
   primitives/transaction.cpp
   pubkey.cpp
@@ -113,10 +72,11 @@ add_library(bitcoinIII_consensus STATIC EXCLUDE_FROM_ALL
   script/script_error.cpp
   uint256.cpp
 )
-target_link_libraries(bitcoinIII_consensus
+target_link_libraries(bitcoin_consensus
   PRIVATE
     core_interface
-    bitcoinIII_crypto
+    bitcoin_crypto
+    bitcoin_bc3
     secp256k1
 )
 
@@ -125,8 +85,8 @@ if(WITH_ZMQ)
 endif()
 
 # Home for common functionality shared by different executables and libraries.
-# Similar to `bitcoinIII_util` library, but higher-level.
-add_library(bitcoinIII_common STATIC EXCLUDE_FROM_ALL
+# Similar to `bitcoin_util` library, but higher-level.
+add_library(bitcoin_common STATIC EXCLUDE_FROM_ALL
   addresstype.cpp
   base58.cpp
   bech32.cpp
@@ -148,8 +108,7 @@ add_library(bitcoinIII_common STATIC EXCLUDE_FROM_ALL
   common/system.cpp
   common/url.cpp
   compressor.cpp
-  core_read.cpp
-  core_write.cpp
+  core_io.cpp
   deploymentinfo.cpp
   external_signer.cpp
   init/common.cpp
@@ -157,6 +116,7 @@ add_library(bitcoinIII_common STATIC EXCLUDE_FROM_ALL
   key.cpp
   key_io.cpp
   merkleblock.cpp
+  musig.cpp
   net_permissions.cpp
   net_types.cpp
   netaddress.cpp
@@ -178,11 +138,11 @@ add_library(bitcoinIII_common STATIC EXCLUDE_FROM_ALL
   script/signingprovider.cpp
   script/solver.cpp
 )
-target_link_libraries(bitcoinIII_common
+target_link_libraries(bitcoin_common
   PRIVATE
     core_interface
-    bitcoinIII_consensus
-    bitcoinIII_util
+    bitcoin_consensus
+    bitcoin_util
     univalue
     secp256k1
     Boost::headers
@@ -196,26 +156,27 @@ if(ENABLE_WALLET)
   add_subdirectory(wallet)
 
   if(BUILD_WALLET_TOOL)
-    add_executable(bitcoinIII-wallet
-      bitcoinIII-wallet.cpp
-      init/bitcoinIII-wallet.cpp
+    add_executable(bitcoin-wallet
+      bitcoin-wallet.cpp
+      init/bitcoin-wallet.cpp
       wallet/wallettool.cpp
     )
-    add_windows_resources(bitcoinIII-wallet bitcoinIII-wallet-res.rc)
-    target_link_libraries(bitcoinIII-wallet
+    add_windows_resources(bitcoin-wallet bitcoin-wallet-res.rc)
+    add_windows_application_manifest(bitcoin-wallet)
+    target_link_libraries(bitcoin-wallet
       core_interface
-      bitcoinIII_wallet
-      bitcoinIII_common
-      bitcoinIII_util
+      bitcoin_wallet
+      bitcoin_common
+      bitcoin_util
       Boost::headers
     )
-    install_binary_component(bitcoinIII-wallet HAS_MANPAGE)
+    install_binary_component(bitcoin-wallet HAS_MANPAGE)
   endif()
 endif()
 
 
-# P2P and RPC server functionality used by `bitcoinIIId` and `bitcoinIII-qt` executables.
-add_library(bitcoinIII_node STATIC EXCLUDE_FROM_ALL
+# P2P and RPC server functionality used by `bitcoind` and `bitcoin-qt` executables.
+add_library(bitcoin_node STATIC EXCLUDE_FROM_ALL
   addrdb.cpp
   addrman.cpp
   banman.cpp
@@ -234,6 +195,7 @@ add_library(bitcoinIII_node STATIC EXCLUDE_FROM_ALL
   index/blockfilterindex.cpp
   index/coinstatsindex.cpp
   index/txindex.cpp
+  index/txospenderindex.cpp
   init.cpp
   kernel/chain.cpp
   kernel/checks.cpp
@@ -272,17 +234,19 @@ add_library(bitcoinIII_node STATIC EXCLUDE_FROM_ALL
   node/timeoffsets.cpp
   node/transaction.cpp
   node/txdownloadman_impl.cpp
+  node/txorphanage.cpp
   node/txreconciliation.cpp
   node/utxo_snapshot.cpp
   node/warnings.cpp
   noui.cpp
   policy/ephemeral_policy.cpp
-  policy/fees.cpp
-  policy/fees_args.cpp
+  policy/fees/block_policy_estimator.cpp
+  policy/fees/block_policy_estimator_args.cpp
   policy/packages.cpp
   policy/rbf.cpp
   policy/settings.cpp
   policy/truc_policy.cpp
+  private_broadcast.cpp
   rest.cpp
   rpc/blockchain.cpp
   rpc/external_signer.cpp
@@ -301,21 +265,21 @@ add_library(bitcoinIII_node STATIC EXCLUDE_FROM_ALL
   signet.cpp
   torcontrol.cpp
   txdb.cpp
+  txgraph.cpp
   txmempool.cpp
-  txorphanage.cpp
   txrequest.cpp
   validation.cpp
   validationinterface.cpp
   versionbits.cpp
-  $<$<TARGET_EXISTS:bitcoinIII_wallet>:wallet/init.cpp>
-  $<$<NOT:$<TARGET_EXISTS:bitcoinIII_wallet>>:dummywallet.cpp>
+  $<$<TARGET_EXISTS:bitcoin_wallet>:wallet/init.cpp>
+  $<$<NOT:$<TARGET_EXISTS:bitcoin_wallet>>:dummywallet.cpp>
 )
-target_link_libraries(bitcoinIII_node
+target_link_libraries(bitcoin_node
   PRIVATE
     core_interface
-    bitcoinIII_common
-    bitcoinIII_util
-    $<TARGET_NAME_IF_EXISTS:bitcoinIII_zmq>
+    bitcoin_common
+    bitcoin_util
+    $<TARGET_NAME_IF_EXISTS:bitcoin_zmq>
     leveldb
     minisketch
     univalue
@@ -325,102 +289,105 @@ target_link_libraries(bitcoinIII_node
     $<TARGET_NAME_IF_EXISTS:libevent::pthreads>
     $<TARGET_NAME_IF_EXISTS:USDT::headers>
 )
+if(WITH_EMBEDDED_ASMAP)
+  target_compile_definitions(bitcoin_node PRIVATE ENABLE_EMBEDDED_ASMAP=1)
+  include(TargetDataSources)
+  target_raw_data_sources(bitcoin_node NAMESPACE node::data
+    node/data/ip_asn.dat
+  )
+endif()
 
+# Bitcoin wrapper executable that can call other executables.
+if(BUILD_BITCOIN_BIN)
+  add_executable(bitcoin bitcoin.cpp)
+  add_windows_resources(bitcoin bitcoin-res.rc)
+  add_windows_application_manifest(bitcoin)
+  target_link_libraries(bitcoin core_interface bitcoin_common bitcoin_util)
+  install_binary_component(bitcoin HAS_MANPAGE)
+endif()
 
-# BitcoinIII Core bitcoinIIId.
+# Bitcoin Core bitcoind.
 if(BUILD_DAEMON)
-  add_executable(bitcoinIIId
-    bitcoinIIId.cpp
-    init/bitcoinIIId.cpp
+  add_executable(bitcoind
+    bitcoind.cpp
+    init/bitcoind.cpp
   )
-  add_windows_resources(bitcoinIIId bitcoinIIId-res.rc)
-  target_link_libraries(bitcoinIIId
+  add_windows_resources(bitcoind bitcoind-res.rc)
+  add_windows_application_manifest(bitcoind)
+  target_link_libraries(bitcoind
     core_interface
-    bitcoinIII_node
-    $<TARGET_NAME_IF_EXISTS:bitcoinIII_wallet>
+    bitcoin_node
+    $<TARGET_NAME_IF_EXISTS:bitcoin_wallet>
   )
-  install_binary_component(bitcoinIIId HAS_MANPAGE)
+  install_binary_component(bitcoind HAS_MANPAGE)
 endif()
-if(WITH_MULTIPROCESS AND BUILD_DAEMON)
-  add_executable(bitcoinIII-node
-    bitcoinIIId.cpp
-    init/bitcoinIII-node.cpp
+if(ENABLE_IPC AND BUILD_DAEMON)
+  add_executable(bitcoin-node
+    bitcoind.cpp
+    init/bitcoin-node.cpp
   )
-  target_link_libraries(bitcoinIII-node
+  target_link_libraries(bitcoin-node
     core_interface
-    bitcoinIII_node
-    bitcoinIII_ipc
-    $<TARGET_NAME_IF_EXISTS:bitcoinIII_wallet>
+    bitcoin_node
+    bitcoin_ipc
+    $<TARGET_NAME_IF_EXISTS:bitcoin_wallet>
   )
-  install_binary_component(bitcoinIII-node)
-endif()
-
-if(WITH_MULTIPROCESS AND BUILD_TESTS)
-    # bitcoinIII_ipc_test library target is defined here in src/CMakeLists.txt
-    # instead of src/test/CMakeLists.txt so capnp files in src/test/ are able to
-    # reference capnp files in src/ipc/capnp/ by relative path. The Cap'n Proto
-    # compiler only allows importing by relative path when the importing and
-    # imported files are underneath the same compilation source prefix, so the
-    # source prefix must be src/, not src/test/
-    add_library(bitcoinIII_ipc_test STATIC EXCLUDE_FROM_ALL
-      test/ipc_test.cpp
-    )
-    target_capnp_sources(bitcoinIII_ipc_test ${PROJECT_SOURCE_DIR}
-      test/ipc_test.capnp
-    )
-    add_dependencies(bitcoinIII_ipc_test bitcoinIII_ipc_headers)
+  install_binary_component(bitcoin-node INTERNAL)
 endif()
 
 
-add_library(bitcoinIII_cli STATIC EXCLUDE_FROM_ALL
+add_library(bitcoin_cli STATIC EXCLUDE_FROM_ALL
   compat/stdin.cpp
   rpc/client.cpp
 )
-target_link_libraries(bitcoinIII_cli
+target_link_libraries(bitcoin_cli
   PUBLIC
     core_interface
     univalue
 )
 
 
-# BitcoinIII Core RPC client
+# Bitcoin Core RPC client
 if(BUILD_CLI)
-  add_executable(bitcoinIII-cli bitcoinIII-cli.cpp)
-  add_windows_resources(bitcoinIII-cli bitcoinIII-cli-res.rc)
-  target_link_libraries(bitcoinIII-cli
+  add_executable(bitcoin-cli bitcoin-cli.cpp)
+  add_windows_resources(bitcoin-cli bitcoin-cli-res.rc)
+  add_windows_application_manifest(bitcoin-cli)
+  target_link_libraries(bitcoin-cli
     core_interface
-    bitcoinIII_cli
-    bitcoinIII_common
-    bitcoinIII_util
+    bitcoin_cli
+    bitcoin_common
+    bitcoin_util
     libevent::core
     libevent::extra
   )
-  install_binary_component(bitcoinIII-cli HAS_MANPAGE)
+  install_binary_component(bitcoin-cli HAS_MANPAGE)
 endif()
 
 
 if(BUILD_TX)
-  add_executable(bitcoinIII-tx bitcoinIII-tx.cpp)
-  add_windows_resources(bitcoinIII-tx bitcoinIII-tx-res.rc)
-  target_link_libraries(bitcoinIII-tx
+  add_executable(bitcoin-tx bitcoin-tx.cpp)
+  add_windows_resources(bitcoin-tx bitcoin-tx-res.rc)
+  add_windows_application_manifest(bitcoin-tx)
+  target_link_libraries(bitcoin-tx
     core_interface
-    bitcoinIII_common
-    bitcoinIII_util
+    bitcoin_common
+    bitcoin_util
     univalue
   )
-  install_binary_component(bitcoinIII-tx HAS_MANPAGE)
+  install_binary_component(bitcoin-tx HAS_MANPAGE)
 endif()
 
 
 if(BUILD_UTIL)
-  add_executable(bitcoinIII-util bitcoinIII-util.cpp)
-  add_windows_resources(bitcoinIII-util bitcoinIII-util-res.rc)
-  target_link_libraries(bitcoinIII-util
+  add_executable(bitcoin-util bitcoin-util.cpp)
+  add_windows_resources(bitcoin-util bitcoin-util-res.rc)
+  add_windows_application_manifest(bitcoin-util)
+  target_link_libraries(bitcoin-util
     core_interface
-    bitcoinIII_common
-    bitcoinIII_util
+    bitcoin_common
+    bitcoin_util
   )
-  install_binary_component(bitcoinIII-util HAS_MANPAGE)
+  install_binary_component(bitcoin-util HAS_MANPAGE)
 endif()
 
 
@@ -431,26 +398,21 @@ endif()
 
 if(BUILD_KERNEL_LIB)
   add_subdirectory(kernel)
-endif()
-
-if(BUILD_UTIL_CHAINSTATE)
-  add_executable(bitcoinIII-chainstate
-    bitcoinIII-chainstate.cpp
-  )
-  # TODO: The `SKIP_BUILD_RPATH` property setting can be deleted
-  #       in the future after reordering Guix script commands to
-  #       perform binary checks after the installation step.
-  # Relevant discussions:
-  # - https://github.com/hebasto/bitcoinIII/pull/236#issuecomment-2183120953
-  # - https://github.com/bitcoinIII/bitcoinIII/pull/30312#issuecomment-2191235833
-  set_target_properties(bitcoinIII-chainstate PROPERTIES
-    SKIP_BUILD_RPATH OFF
-  )
-  target_link_libraries(bitcoinIII-chainstate
-    PRIVATE
-      core_interface
-      bitcoinIIIkernel
-  )
+  if (BUILD_KERNEL_TEST)
+    add_subdirectory(test/kernel)
+  endif()
+  if(BUILD_UTIL_CHAINSTATE)
+    add_executable(bitcoin-chainstate
+      bitcoin-chainstate.cpp
+    )
+    add_windows_application_manifest(bitcoin-chainstate)
+    target_link_libraries(bitcoin-chainstate
+      PRIVATE
+        core_interface
+        bitcoinkernel
+    )
+    install_binary_component(bitcoin-chainstate INTERNAL)
+  endif()
 endif()
 
 

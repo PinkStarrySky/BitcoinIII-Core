@@ -13,7 +13,7 @@ can be found in the contrib/init folder.
 Service User
 ---------------------------------
 
-All three Linux startup configurations assume the existence of a "bitcoinIII" user
+All three Linux startup configurations assume the existence of a "bitcoin" user
 and group.  They must be created before attempting to use these scripts.
 The macOS configuration assumes bitcoinIIId will be set up for the current user.
 
@@ -46,7 +46,7 @@ This allows for running bitcoinIIId without having to do any manual configuratio
 relative to the data directory. `wallet` *only* supports relative paths.
 
 To generate an example configuration file that describes the configuration settings,
-see [contrib/devtools/README.md](../contrib/devtools/README.md#gen-bitcoinIII-confsh).
+see [contrib/devtools/README.md](../contrib/devtools/README.md#gen-bitcoin-confsh).
 
 Paths
 ---------------------------------
@@ -56,7 +56,7 @@ Paths
 All three configurations assume several paths that might need to be adjusted.
 
     Binary:              /usr/bin/bitcoinIIId
-    Configuration file:  /etc/bitcoinIII/bitcoinIII.conf
+    Configuration file:  /etc/bitcoin/bitcoinIII.conf
     Data directory:      /var/lib/bitcoinIIId
     PID file:            /var/run/bitcoinIIId/bitcoinIIId.pid (OpenRC and Upstart) or
                          /run/bitcoinIIId/bitcoinIIId.pid (systemd)
@@ -76,12 +76,12 @@ bitcoinIII group to do so. This does not allow
 for the listing of files under the directory.
 
 NOTE: It is not currently possible to override `datadir` in
-`/etc/bitcoinIII/bitcoinIII.conf` with the current systemd, OpenRC, and Upstart init
+`/etc/bitcoin/bitcoinIII.conf` with the current systemd, OpenRC, and Upstart init
 files out-of-the-box. This is because the command line options specified in the
 init files take precedence over the configurations in
-`/etc/bitcoinIII/bitcoinIII.conf`. However, some init systems have their own
+`/etc/bitcoin/bitcoinIII.conf`. However, some init systems have their own
 configuration mechanisms that would allow for overriding the command line
-options specified in the init files (e.g. setting `BITCOINIIID_DATADIR` for
+options specified in the init files (e.g. setting `BITCOIND_DATADIR` for
 OpenRC).
 
 ### macOS
@@ -127,7 +127,7 @@ use old versions of Upstart and do not supply the start-stop-daemon utility.
 Copy bitcoinIIId.init to /etc/init.d/bitcoinIIId. Test by running `service bitcoinIIId start`.
 
 Using this script, you can adjust the path and flags to the bitcoinIIId program by
-setting the BITCOINIIID and FLAGS environment variables in the file
+setting the BITCOIND and FLAGS environment variables in the file
 /etc/sysconfig/bitcoinIIId. You can also use the DAEMONOPTS environment variable here.
 
 ### macOS

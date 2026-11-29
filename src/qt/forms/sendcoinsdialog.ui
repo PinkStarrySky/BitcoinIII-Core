@@ -835,7 +835,7 @@ Note:  Since the fee is calculated on a per-byte basis, a fee rate of "100 satos
                   </widget>
                  </item>
                  <item>
-                  <widget class="BitcoinIIIAmountField" name="customFee"/>
+                  <widget class="BitcoinAmountField" name="customFee"/>
                  </item>
                  <item>
                   <spacer name="horizontalSpacer_6">
@@ -1097,7 +1097,7 @@ Note:  Since the fee is calculated on a per-byte basis, a fee rate of "100 satos
         <string>S&amp;end</string>
        </property>
        <property name="icon">
-        <iconset resource="../bitcoinIII.qrc">
+        <iconset resource="../bitcoin.qrc">
          <normaloff>:/icons/send</normaloff>:/icons/send</iconset>
        </property>
        <property name="autoDefault">
@@ -1123,7 +1123,7 @@ Note:  Since the fee is calculated on a per-byte basis, a fee rate of "100 satos
         <string>Clear &amp;All</string>
        </property>
        <property name="icon">
-        <iconset resource="../bitcoinIII.qrc">
+        <iconset resource="../bitcoin.qrc">
          <normaloff>:/icons/remove</normaloff>:/icons/remove</iconset>
        </property>
        <property name="autoDefault">
@@ -1140,7 +1140,7 @@ Note:  Since the fee is calculated on a per-byte basis, a fee rate of "100 satos
         <string>Add &amp;Recipient</string>
        </property>
        <property name="icon">
-        <iconset resource="../bitcoinIII.qrc">
+        <iconset resource="../bitcoin.qrc">
          <normaloff>:/icons/add</normaloff>:/icons/add</iconset>
        </property>
        <property name="autoDefault">
@@ -1211,14 +1211,14 @@ Note:  Since the fee is calculated on a per-byte basis, a fee rate of "100 satos
    <header>qt/qvalidatedlineedit.h</header>
   </customwidget>
   <customwidget>
-   <class>BitcoinIIIAmountField</class>
+   <class>BitcoinAmountField</class>
    <extends>QLineEdit</extends>
-   <header>qt/bitcoinIIIamountfield.h</header>
+   <header>qt/bitcoinamountfield.h</header>
    <container>1</container>
   </customwidget>
  </customwidgets>
  <resources>
-  <include location="../bitcoinIII.qrc"/>
+  <include location="../bitcoin.qrc"/>
  </resources>
  <connections/>
  <buttongroups>

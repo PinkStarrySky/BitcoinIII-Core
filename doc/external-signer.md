@@ -4,7 +4,7 @@ BitcoinIII Core can be launched with `-signer=<cmd>` where `<cmd>` is an externa
 
 ## Example usage
 
-The following example is based on the [HWI](https://github.com/bitcoinIII-core/HWI) tool. Version 2.0 or newer is required. Although this tool is hosted under the BitcoinIII Core GitHub organization and maintained by BitcoinIII Core developers, it should be used with caution. It is considered experimental and has far less review than BitcoinIII Core itself. Be particularly careful when running tools such as these on a computer with private keys on it.
+The following example is based on the [HWI](https://github.com/bitcoin-core/HWI) tool. Version 2.0 or newer is required. Although this tool is hosted under the BitcoinIII Core GitHub organization and maintained by BitcoinIII Core developers, it should be used with caution. It is considered experimental and has far less review than BitcoinIII Core itself. Be particularly careful when running tools such as these on a computer with private keys on it.
 
 When using a hardware wallet, consult the manufacturer website for (alternative) software they recommend. As long as their software conforms to the standard below, it should be able to work with BitcoinIII Core.
 
@@ -14,9 +14,11 @@ Start BitcoinIII Core:
 $ bitcoinIIId -signer=../HWI/hwi.py
 ```
 
+`bitcoinIII node` can also be substituted for `bitcoinIIId`.
+
 ### Device setup
 
-Follow the hardware manufacturers instructions for the initial device setup, as well as their instructions for creating a backup. Alternatively, for some devices, you can use the `setup`, `restore` and `backup` commands provided by [HWI](https://github.com/bitcoinIII-core/HWI).
+Follow the hardware manufacturers instructions for the initial device setup, as well as their instructions for creating a backup. Alternatively, for some devices, you can use the `setup`, `restore` and `backup` commands provided by [HWI](https://github.com/bitcoin-core/HWI).
 
 ### Create wallet and import keys
 
@@ -39,6 +41,8 @@ Create a wallet, this automatically imports the public keys:
 ```sh
 $ bitcoinIII-cli createwallet "hww" true true "" true true true
 ```
+
+`bitcoinIII rpc` can also be substituted for `bitcoinIII-cli`.
 
 ### Verify an address
 

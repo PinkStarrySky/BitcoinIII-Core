@@ -1,27 +1,24 @@
 // Copyright (c) 2009-2010 Satoshi Nakamoto
-// Copyright (c) 2009-2022 The BitcoinIII Core developers
+// Copyright (c) 2009-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_CONSENSUS_PARAMS_H
-#define BITCOINIII_CONSENSUS_PARAMS_H
+#ifndef BITCOIN_CONSENSUS_PARAMS_H
+#define BITCOIN_CONSENSUS_PARAMS_H
 
+#include <script/verify_flags.h>
 #include <uint256.h>
 
+#include <array>
 #include <chrono>
 #include <limits>
 #include <map>
 #include <vector>
 
-#ifndef SHA3_VBIT
-#define SHA3_VBIT 0x00001000
-#endif
-
-#ifndef SHA3_VBIT_IDX
-#define SHA3_VBIT_IDX 12
-#endif
-
-static_assert((1 << SHA3_VBIT_IDX) == SHA3_VBIT);
+inline constexpr uint32_t SHA3_VBIT_IDX{12};
+inline constexpr uint32_t SHA3_VBIT{uint32_t{1} << SHA3_VBIT_IDX};
+inline constexpr uint32_t BC3_VBIT_IDX{11};
+inline constexpr uint32_t BC3_VBIT{uint32_t{1} << BC3_VBIT_IDX};
 
 namespace Consensus {
 
@@ -62,8 +59,13 @@ struct BIP9Deployment {
      *  boundary.
      */
     int min_activation_height{0};
-
+    /** Period of blocks to check signalling in (usually retarget period, ie params.DifficultyAdjustmentInterval()) */
     uint32_t period{2016};
+    /**
+     * Minimum blocks including miner confirmation of the total of 2016 blocks in a retargeting period,
+     * which is also used for BIP9 deployments.
+     * Examples: 1916 for 95%, 1512 for testchains.
+     */
     uint32_t threshold{1916};
 
     /** Constant for nTimeout very far in the future. */
@@ -93,7 +95,7 @@ struct Params {
      * - buried in the chain, and
      * - fail if the default script verify flags are applied.
      */
-    std::map<uint256, uint32_t> script_flag_exceptions;
+    std::map<uint256, script_verify_flags> script_flag_exceptions;
     /** Block height and hash at which BIP34 becomes active */
     int BIP34Height;
     uint256 BIP34Hash;
@@ -107,25 +109,24 @@ struct Params {
      * Note that segwit v0 script rules are enforced on all blocks except the
      * BIP 16 exception blocks. */
     int SegwitHeight;
+    /** SHA3-256t activation and its historical difficulty-one target reset. */
+    int SHA3Height{std::numeric_limits<int>::max()};
+    uint32_t nBitsSHA3Height{0x1d00ffff};
+    /** Inclusive BC3Hash activation, set explicitly for every network. */
+    int BC3Height{std::numeric_limits<int>::max()};
+    /** Synthetic regtest profiles; never enabled on public networks. */
+    bool test_easy_mining{false};
+    uint32_t test_initial_nbits{0};
+    /** Fixed target at BC3Height; also the absolute ASERT reference target. */
+    uint32_t nBitsBC3Height{0x1c0ffff0};
+    /** ASERT half-life, in seconds (aserti9-2d). */
+    int64_t nASERTHalfLife{172800};
+    /** Use 512-bit ASERT target arithmetic only for signet and regtest. */
+    bool fASERTUseWideArithmetic{false};
     /** Don't warn about unknown BIP 9 activations below this height.
      * This prevents us from warning about the CSV and segwit activations. */
     int MinBIP9WarningHeight;
-    /* SHA3-256t Fork Block Height */
-    int SHA3Height;
-    /* nBits at SHA3-256t Fork Height */
-    uint32_t nBitsSHA3Height;
-    /* Version bit required to be set in all post-fork blocks */
-    int32_t  SHA3VersionBit;
-    /* Index of SHA3 version bit */
-    uint32_t SHA3VersionBitIdx;
-    /**
-     * Minimum blocks including miner confirmation of the total of 2016 blocks in a retargeting period,
-     * (nPowTargetTimespan / nPowTargetSpacing) which is also used for BIP9 deployments.
-     * Examples: 1916 for 95%, 1512 for testchains.
-     */
-    uint32_t nRuleChangeActivationThreshold;
-    uint32_t nMinerConfirmationWindow;
-    BIP9Deployment vDeployments[MAX_VERSION_BITS_DEPLOYMENTS];
+    std::array<BIP9Deployment,MAX_VERSION_BITS_DEPLOYMENTS> vDeployments;
     /** Proof of work parameters */
     uint256 powLimit;
     bool fPowAllowMinDifficultyBlocks;
@@ -148,7 +149,7 @@ struct Params {
     uint256 defaultAssumeValid;
 
     /**
-     * If true, witness commitments contain a payload equal to a BitcoinIII Script solution
+     * If true, witness commitments contain a payload equal to a Bitcoin Script solution
      * to the signet challenge. See BIP325.
      */
     bool signet_blocks{false};
@@ -172,6 +173,26 @@ struct Params {
     }
 };
 
+/** Check the selector using the height of the header on its own branch. */
+inline bool ValidPoWVersion(int32_t version, int height, const Params& params)
+{
+    const auto bits{static_cast<uint32_t>(version)};
+    if (height >= params.BC3Height) return (bits & BC3_VBIT) != 0;
+    return !(bits & BC3_VBIT) && bool(bits & SHA3_VBIT) == (height >= params.SHA3Height);
+}
+
+inline int32_t ApplyPoWVersionBits(int32_t version, int height, const Params& params)
+{
+    if (height >= params.BC3Height) return version | static_cast<int32_t>(BC3_VBIT);
+    version &= ~static_cast<int32_t>(BC3_VBIT);
+    return height >= params.SHA3Height ? version | SHA3_VBIT : version & ~SHA3_VBIT;
+}
+
+inline uint32_t RequiredPoWVersionBits(int height, const Params& params)
+{
+    if (height >= params.BC3Height) return BC3_VBIT;
+    return height >= params.SHA3Height ? SHA3_VBIT : 0;
+}
 } // namespace Consensus
 
-#endif // BITCOINIII_CONSENSUS_PARAMS_H
+#endif // BITCOIN_CONSENSUS_PARAMS_H

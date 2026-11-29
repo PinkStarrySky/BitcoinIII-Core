@@ -1,4 +1,4 @@
-# Copyright (c) 2023-present The BitcoinIII Core developers
+# Copyright (c) 2023-present The Bitcoin Core developers
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or https://opensource.org/license/mit/.
 
@@ -105,14 +105,13 @@ function(remove_cxx_flag_from_all_configs flag)
 endfunction()
 
 function(replace_cxx_flag_in_config config old_flag new_flag)
-  string(TOUPPER "${config}" config_uppercase)
-  string(REGEX REPLACE "(^| )${old_flag}( |$)" "\\1${new_flag}\\2" new_flags "${CMAKE_CXX_FLAGS_${config_uppercase}}")
-  set(CMAKE_CXX_FLAGS_${config_uppercase} "${new_flags}" PARENT_SCOPE)
-  set(CMAKE_CXX_FLAGS_${config_uppercase} "${new_flags}"
-    CACHE STRING
-    "Flags used by the CXX compiler during ${config_uppercase} builds."
-    FORCE
-  )
+  string(TOUPPER "CMAKE_CXX_FLAGS_${config}" var_name)
+  if("${var_name}" IN_LIST precious_variables)
+    return()
+  endif()
+  string(REGEX REPLACE "(^| )${old_flag}( |$)" "\\1${new_flag}\\2" ${var_name} "${${var_name}}")
+  set(${var_name} "${${var_name}}" PARENT_SCOPE)
+  set_property(CACHE ${var_name} PROPERTY VALUE "${${var_name}}")
 endfunction()
 
 set_default_config(RelWithDebInfo)
@@ -125,9 +124,13 @@ if(MSVC)
 else()
   remove_cxx_flag_from_all_configs(-DNDEBUG)
 
-  # Adjust flags used by the CXX compiler during RELEASE builds.
-  # Prefer -O2 optimization level. (-O3 is CMake's default for Release for many compilers.)
-  replace_cxx_flag_in_config(Release -O3 -O2)
+  # Prefer -O3 on Linux and -O2 on other platforms.
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    replace_cxx_flag_in_config(Release -O2 -O3)
+    replace_cxx_flag_in_config(RelWithDebInfo -O2 -O3)
+  else()
+    replace_cxx_flag_in_config(Release -O3 -O2)
+  endif()
 
   are_flags_overridden(CMAKE_CXX_FLAGS_DEBUG cxx_flags_debug_overridden)
   if(NOT cxx_flags_debug_overridden)

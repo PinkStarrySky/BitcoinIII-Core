@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-# Copyright (c) 2024 The BitcoinIII Core developers
+# Copyright (c) 2024-present The Bitcoin Core developers
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 """Test support for XORed block data and undo files (`-blocksxor` option)."""
 
-from test_framework.test_framework import BitcoinIIITestFramework
+from test_framework.test_framework import BitcoinTestFramework
 from test_framework.test_node import (
     ErrorMatch,
     NULL_BLK_XOR_KEY,
@@ -17,13 +17,14 @@ from test_framework.util import (
 from test_framework.wallet import MiniWallet
 
 
-class BlocksXORTest(BitcoinIIITestFramework):
+class BlocksXORTest(BitcoinTestFramework):
     def set_test_params(self):
         self.num_nodes = 1
+        # Test-only opt-in for oversized OP_RETURN padding; standardness stays enabled.
         self.extra_args = [[
+            "-datacarriersize=100000",
             '-blocksxor=1',
             '-fastprune=1',             # use smaller block files
-            '-datacarriersize=100000',  # needed to pad transaction with MiniWallet
         ]]
 
     def run_test(self):
@@ -56,7 +57,7 @@ class BlocksXORTest(BitcoinIIITestFramework):
 
         self.log.info("Delete XOR key, restart node with '-blocksxor=0', check blk*.dat/rev*.dat file integrity")
         node.blocks_key_path.unlink()
-        self.start_node(0, extra_args=['-blocksxor=0'])
+        self.start_node(0, extra_args=["-datacarriersize=100000", '-blocksxor=0'])
         # checklevel=2 -> verify block validity + undo data
         # nblocks=0    -> verify all blocks
         node.verifychain(checklevel=2, nblocks=0)

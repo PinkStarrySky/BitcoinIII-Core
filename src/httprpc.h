@@ -1,9 +1,9 @@
-// Copyright (c) 2015-2021 The BitcoinIII Core developers
+// Copyright (c) 2015-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_HTTPRPC_H
-#define BITCOINIII_HTTPRPC_H
+#ifndef BITCOIN_HTTPRPC_H
+#define BITCOIN_HTTPRPC_H
 
 #include <any>
 
@@ -31,4 +31,4 @@ void InterruptREST();
  */
 void StopREST();
 
-#endif // BITCOINIII_HTTPRPC_H
+#endif // BITCOIN_HTTPRPC_H

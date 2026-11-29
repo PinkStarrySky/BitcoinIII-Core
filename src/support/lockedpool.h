@@ -1,9 +1,9 @@
-// Copyright (c) 2016-2020 The BitcoinIII Core developers
+// Copyright (c) 2016-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_SUPPORT_LOCKEDPOOL_H
-#define BITCOINIII_SUPPORT_LOCKEDPOOL_H
+#ifndef BITCOIN_SUPPORT_LOCKEDPOOL_H
+#define BITCOIN_SUPPORT_LOCKEDPOOL_H
 
 #include <cstddef>
 #include <list>
@@ -219,12 +219,7 @@ class LockedPoolManager : public LockedPool
 {
 public:
     /** Return the current instance, or create it once */
-    static LockedPoolManager& Instance()
-    {
-        static std::once_flag init_flag;
-        std::call_once(init_flag, LockedPoolManager::CreateInstance);
-        return *LockedPoolManager::_instance;
-    }
+    static LockedPoolManager& Instance();
 
 private:
     explicit LockedPoolManager(std::unique_ptr<LockedPageAllocator> allocator);
@@ -237,4 +232,4 @@ private:
     static LockedPoolManager* _instance;
 };
 
-#endif // BITCOINIII_SUPPORT_LOCKEDPOOL_H
+#endif // BITCOIN_SUPPORT_LOCKEDPOOL_H

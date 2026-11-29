@@ -1,11 +1,11 @@
-// Copyright (c) 2011-2022 The BitcoinIII Core developers
+// Copyright (c) 2011-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_QT_TRANSACTIONDESC_H
-#define BITCOINIII_QT_TRANSACTIONDESC_H
+#ifndef BITCOIN_QT_TRANSACTIONDESC_H
+#define BITCOIN_QT_TRANSACTIONDESC_H
 
-#include <qt/bitcoinIIIunits.h>
+#include <qt/bitcoinunits.h>
 
 #include <QObject>
 #include <QString>
@@ -26,7 +26,7 @@ class TransactionDesc: public QObject
     Q_OBJECT
 
 public:
-    static QString toHTML(interfaces::Node& node, interfaces::Wallet& wallet, TransactionRecord* rec, BitcoinIIIUnit unit);
+    static QString toHTML(interfaces::Node& node, interfaces::Wallet& wallet, TransactionRecord* rec, BitcoinUnit unit);
 
 private:
     TransactionDesc() = default;
@@ -34,4 +34,4 @@ private:
     static QString FormatTxStatus(const interfaces::WalletTxStatus& status, bool inMempool);
 };
 
-#endif // BITCOINIII_QT_TRANSACTIONDESC_H
+#endif // BITCOIN_QT_TRANSACTIONDESC_H

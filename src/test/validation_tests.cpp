@@ -1,4 +1,4 @@
-// Copyright (c) 2014-2021 The BitcoinIII Core developers
+// Copyright (c) 2014-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
@@ -8,6 +8,8 @@
 #include <core_io.h>
 #include <hash.h>
 #include <net.h>
+#include <pow.h>
+#include <primitives/bc3hash.h>
 #include <signet.h>
 #include <uint256.h>
 #include <util/chaintype.h>
@@ -20,6 +22,36 @@
 #include <boost/test/unit_test.hpp>
 
 BOOST_FIXTURE_TEST_SUITE(validation_tests, TestingSetup)
+
+BOOST_AUTO_TEST_CASE(bc3_rejects_cheap_header_failures_before_hashing)
+{
+    auto& chainman = *m_node.chainman;
+    CBlockHeader header = Params().GenesisBlock();
+    header.hashPrevBlock = Params().GenesisBlock().GetHash();
+    header.nVersion = BC3_VBIT;
+    ++header.nTime;
+
+    const auto before = bc3header::GetStats().computations;
+    for (const uint32_t bits : {0U, 0x1d80ffffU, 0x2100ffffU}) {
+        header.nBits = bits;
+        BlockValidationState state;
+        BOOST_CHECK(!chainman.ProcessNewBlockHeaders({{header}}, /*min_pow_checked=*/true, state));
+        BOOST_CHECK_EQUAL(state.GetRejectReason(), "high-hash");
+    }
+
+    // A well-formed target still cannot activate BC3 on a pre-fork parent.
+    header.nBits = Params().GenesisBlock().nBits;
+    BlockValidationState version_state;
+    BOOST_CHECK(!chainman.ProcessNewBlockHeaders({{header}}, /*min_pow_checked=*/true, version_state));
+    BOOST_CHECK_EQUAL(version_state.GetRejectReason(), "bad-version-bits");
+    BOOST_CHECK_EQUAL(bc3header::GetStats().computations, before);
+
+    // Unknown parents must remain eligible for the normal header-sync path.
+    header.hashPrevBlock = uint256::ONE;
+    BlockValidationState orphan_state;
+    BOOST_CHECK(WITH_LOCK(cs_main, return chainman.CheckHeaderBeforeHash(header, orphan_state)));
+    BOOST_CHECK_EQUAL(bc3header::GetStats().computations, before);
+}
 
 static void TestBlockSubsidyHalvings(const Consensus::Params& consensusParams)
 {
@@ -130,7 +162,13 @@ BOOST_AUTO_TEST_CASE(signet_parse_tests)
 //! Test retrieval of valid assumeutxo values.
 BOOST_AUTO_TEST_CASE(test_assumeutxo)
 {
-    const auto params = CreateChainParams(*m_node.args, ChainType::REGTEST);
+    const auto production_params = CreateChainParams(*m_node.args, ChainType::REGTEST);
+    BOOST_CHECK(production_params->GetAvailableSnapshotHeights().empty());
+    TestChainParams fixture{*production_params};
+    fixture.AddAssumeutxoData({110,
+        AssumeutxoHash{uint256{"b952555c8ab81fec46f3d4253b7af256d766ceb39fb7752b9d18cdf4a0141327"}},
+        111, uint256{"6affe030b7965ab538f820a56ef56c8149b7dc1d1c144af57113be080db7c397"}});
+    const auto* params = &fixture;
 
     // These heights don't have assumeutxo configurations associated, per the contents
     // of kernel/chainparams.cpp.
@@ -142,11 +180,11 @@ BOOST_AUTO_TEST_CASE(test_assumeutxo)
     }
 
     const auto out110 = *params->AssumeutxoForHeight(110);
-    BOOST_CHECK_EQUAL(out110.hash_serialized.ToString(), "6657b736d4fe4db0cbc796789e812d5dba7f5c143764b1b6905612f1830609d1");
+    BOOST_CHECK_EQUAL(out110.hash_serialized.ToString(), "b952555c8ab81fec46f3d4253b7af256d766ceb39fb7752b9d18cdf4a0141327");
     BOOST_CHECK_EQUAL(out110.m_chain_tx_count, 111U);
 
-    const auto out110_2 = *params->AssumeutxoForBlockhash(uint256{"696e92821f65549c7ee134edceeeeaaa4105647a3c4fd9f298c0aec0ab50425c"});
-    BOOST_CHECK_EQUAL(out110_2.hash_serialized.ToString(), "6657b736d4fe4db0cbc796789e812d5dba7f5c143764b1b6905612f1830609d1");
+    const auto out110_2 = *params->AssumeutxoForBlockhash(uint256{"6affe030b7965ab538f820a56ef56c8149b7dc1d1c144af57113be080db7c397"});
+    BOOST_CHECK_EQUAL(out110_2.hash_serialized.ToString(), "b952555c8ab81fec46f3d4253b7af256d766ceb39fb7752b9d18cdf4a0141327");
     BOOST_CHECK_EQUAL(out110_2.m_chain_tx_count, 111U);
 }
 
@@ -214,9 +252,9 @@ BOOST_AUTO_TEST_CASE(block_malleation)
         // Block with a single coinbase tx is mutated if the merkle root is not
         // equal to the coinbase tx's hash.
         block.vtx.push_back(create_coinbase_tx());
-        BOOST_CHECK(block.vtx[0]->GetHash() != block.hashMerkleRoot);
+        BOOST_CHECK(block.vtx[0]->GetHash().ToUint256() != block.hashMerkleRoot);
         BOOST_CHECK(is_mutated(block, /*check_witness_root=*/false));
-        block.hashMerkleRoot = block.vtx[0]->GetHash();
+        block.hashMerkleRoot = block.vtx[0]->GetHash().ToUint256();
         BOOST_CHECK(is_not_mutated(block, /*check_witness_root=*/false));
 
         // Block with two transactions is mutated if the merkle root does not
@@ -248,7 +286,7 @@ BOOST_AUTO_TEST_CASE(block_malleation)
             mtx.vout.resize(1);
             mtx.vout[0].scriptPubKey.resize(4);
             block.vtx.push_back(MakeTransactionRef(mtx));
-            block.hashMerkleRoot = block.vtx.back()->GetHash();
+            block.hashMerkleRoot = block.vtx.back()->GetHash().ToUint256();
             assert(block.vtx.back()->IsCoinBase());
             assert(GetSerializeSize(TX_NO_WITNESS(block.vtx.back())) == 64);
         }
@@ -285,7 +323,7 @@ BOOST_AUTO_TEST_CASE(block_malleation)
             HashWriter hasher;
             hasher.write(tx1.GetHash());
             hasher.write(tx2.GetHash());
-            assert(hasher.GetHash() == tx3.GetHash());
+            assert(hasher.GetHash() == tx3.GetHash().ToUint256());
             // Verify that tx3 is 64 bytes in size (without witness).
             assert(GetSerializeSize(TX_NO_WITNESS(tx3)) == 64);
         }

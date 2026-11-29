@@ -14,7 +14,8 @@ Other options which may work, but which have not been extensively tested are (pl
 * On Windows, using a POSIX compatibility layer application such as [cygwin](https://www.cygwin.com/) or [msys2](https://www.msys2.org/).
 
 The instructions below work on Ubuntu and Debian. Make sure the distribution's `g++-mingw-w64-x86-64-posix`
-package meets the minimum required `g++` version specified in [dependencies.md](dependencies.md).
+package meets the minimum required GCC version specified in [dependencies.md](dependencies.md).
+If compiling with the GUI (default in depends), at least GCC version 13 is required.
 
 Installing Windows Subsystem for Linux
 ---------------------------------------
@@ -38,18 +39,21 @@ If you want to build the Windows installer using the `deploy` build target, you 
 
 Acquire the source in the usual way:
 
-    git clone https://github.com/bitcoinIII/bitcoinIII.git
+    git clone https://gitlab.com/bitcoiniii/bitcoiniii-core.git bitcoinIII
     cd bitcoinIII
 
 Note that for WSL the BitcoinIII Core source path MUST be somewhere in the default mount file system, for
-example /usr/src/bitcoinIII, AND not under /mnt/d/. If this is not the case the dependency autoconf scripts will fail.
+example /usr/src/bitcoin, AND not under /mnt/d/. If this is not the case the dependency autoconf scripts will fail.
 This means you cannot use a directory that is located directly on the host Windows file system to perform the build.
 
 Build using:
 
-    gmake -C depends HOST=x86_64-w64-mingw32  # Use "-j N" for N parallel jobs.
+    gmake -C depends HOST=x86_64-w64-mingw32  # Append "-j N" for N parallel jobs.
     cmake -B build --toolchain depends/x86_64-w64-mingw32/toolchain.cmake
-    cmake --build build     # Use "-j N" for N parallel jobs.
+
+Run `cmake -B build -LH` to see the full list of available options.
+
+    cmake --build build     # Append "-j N" for N parallel jobs.
 
 ## Depends system
 
@@ -61,7 +65,7 @@ Installation
 After building using the Windows subsystem it can be useful to copy the compiled
 executables to a directory on the Windows drive in the same directory structure
 as they appear in the release `.zip` archive. This can be done in the following
-way. This will install to `c:\workspace\bitcoinIII`, for example:
+way. This will install to `c:\workspace\bitcoin`, for example:
 ```shell
 cmake --install build --prefix /mnt/c/workspace/bitcoinIII
 ```

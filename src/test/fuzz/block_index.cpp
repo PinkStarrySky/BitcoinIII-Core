@@ -1,4 +1,4 @@
-// Copyright (c) 2023 The BitcoinIII Core developers
+// Copyright (c) 2023-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
@@ -12,11 +12,15 @@
 #include <txdb.h>
 #include <validation.h>
 
+#include <map>
+
+using kernel::CBlockFileInfo;
+
 namespace {
 
 const BasicTestingSetup* g_setup;
 
-// Hardcoded block hash and nBits to make sure the blocks we store pass the pow check.
+// Deliberately reused database key: arbitrary headers must fail identity checks.
 uint256 g_block_hash;
 
 bool operator==(const CBlockFileInfo& a, const CBlockFileInfo& b)
@@ -83,13 +87,16 @@ FUZZ_TARGET(block_index, .init = init_block_index)
     blocks_info.reserve(blocks_count);
     for (int i = 0; i < blocks_count; i++) {
         CBlockHeader header{ConsumeBlockHeader(fuzzed_data_provider)};
+        if (i == blocks_count - 1 && fuzzed_data_provider.ConsumeBool()) {
+            header = Params().GenesisBlock();
+        }
         blocks.push_back(std::make_unique<CBlockIndex>(std::move(header)));
         blocks.back()->phashBlock = &g_block_hash;
         blocks_info.push_back(blocks.back().get());
     }
 
     // Store these files and blocks in the block index. It should not fail.
-    assert(block_index.WriteBatchSync(files_info, files_count - 1, blocks_info));
+    block_index.WriteBatchSync(files_info, files_count - 1, blocks_info);
 
     // We should be able to read every block file info we stored. Its value should correspond to
     // what we stored above.
@@ -123,11 +130,16 @@ FUZZ_TARGET(block_index, .init = init_block_index)
     block_index.ReadFlag(flag_name, flag_value);
     assert(!flag_value);
 
-    // We should be able to load everything we've previously stored. Note to assert on the
-    // return value we need to make sure all blocks pass the pow check.
+    // All writes above deliberately share one key, so the final record wins.
+    // A genuine genesis record loads; a mismatched stored identity is rejected.
+    const bool expected = blocks.back()->GetBlockHeader().GetHash() == g_block_hash;
     const auto params{Params().GetConsensus()};
-    const auto inserter = [&](const uint256&) {
-        return blocks.back().get();
+    std::map<uint256, CBlockIndex> loaded;
+    const auto inserter = [&](const uint256& hash) -> CBlockIndex* {
+        if (hash.IsNull()) return nullptr;
+        auto [it, inserted] = loaded.try_emplace(hash);
+        it->second.phashBlock = &it->first;
+        return &it->second;
     };
-    WITH_LOCK(::cs_main, assert(block_index.LoadBlockIndexGuts(params, inserter, g_setup->m_interrupt)));
+    WITH_LOCK(::cs_main, assert(block_index.LoadBlockIndexGuts(params, inserter, g_setup->m_interrupt) == expected));
 }

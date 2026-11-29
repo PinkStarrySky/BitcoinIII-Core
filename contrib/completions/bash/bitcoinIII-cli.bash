@@ -1,10 +1,10 @@
 # bash programmable completion for bitcoinIII-cli(1)
-# Copyright (c) 2012-2022 The BitcoinIII Core developers
+# Copyright (c) 2012-present The Bitcoin Core developers
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 # call $bitcoinIII-cli for RPC
-_bitcoinIII_rpc() {
+_bitcoin_rpc() {
     # determine already specified args necessary for RPC
     local rpcargs=()
     for i in ${COMP_LINE}; do
@@ -14,16 +14,16 @@ _bitcoinIII_rpc() {
                 ;;
         esac
     done
-    $bitcoinIII_cli "${rpcargs[@]}" "$@"
+    $bitcoin_cli "${rpcargs[@]}" "$@"
 }
 
-_bitcoinIII_cli() {
+_bitcoin_cli() {
     local cur prev words=() cword
-    local bitcoinIII_cli
+    local bitcoin_cli
 
     # save and use original argument to invoke bitcoinIII-cli for -help, help and RPC
     # as bitcoinIII-cli might not be in $PATH
-    bitcoinIII_cli="$1"
+    bitcoin_cli="$1"
 
     COMPREPLY=()
     _get_comp_words_by_ref -n = cur prev words cword
@@ -39,7 +39,7 @@ _bitcoinIII_cli() {
 
     if ((cword > 4)); then
         case ${words[cword-4]} in
-            importaddress|listtransactions|setban)
+            listtransactions|setban)
                 COMPREPLY=( $( compgen -W "true false" -- "$cur" ) )
                 return 0
                 ;;
@@ -52,10 +52,7 @@ _bitcoinIII_cli() {
 
     if ((cword > 3)); then
         case ${words[cword-3]} in
-            addmultisigaddress)
-                return 0
-                ;;
-            getbalance|gettxout|importaddress|importpubkey|importprivkey|listreceivedbyaddress|listsinceblock)
+            getbalance|gettxout|listreceivedbyaddress|listsinceblock)
                 COMPREPLY=( $( compgen -W "true false" -- "$cur" ) )
                 return 0
                 ;;
@@ -80,7 +77,7 @@ _bitcoinIII_cli() {
     fi
 
     case "$prev" in
-        backupwallet|dumpwallet|importwallet)
+        backupwallet)
             _filedir
             return 0
             ;;
@@ -112,12 +109,12 @@ _bitcoinIII_cli() {
 
             # only parse -help if senseful
             if [[ -z "$cur" || "$cur" =~ ^- ]]; then
-                helpopts=$($bitcoinIII_cli -help 2>&1 | awk '$1 ~ /^-/ { sub(/=.*/, "="); print $1 }' )
+                helpopts=$($bitcoin_cli -help 2>&1 | awk '$1 ~ /^-/ { sub(/=.*/, "="); print $1 }' )
             fi
 
             # only parse help if senseful
             if [[ -z "$cur" || "$cur" =~ ^[a-z] ]]; then
-                commands=$(_bitcoinIII_rpc help 2>/dev/null | awk '$1 ~ /^[a-z]/ { print $1; }')
+                commands=$(_bitcoin_rpc help 2>/dev/null | awk '$1 ~ /^[a-z]/ { print $1; }')
             fi
 
             COMPREPLY=( $( compgen -W "$helpopts $commands" -- "$cur" ) )
@@ -130,7 +127,7 @@ _bitcoinIII_cli() {
             ;;
     esac
 } &&
-complete -F _bitcoinIII_cli bitcoinIII-cli
+complete -F _bitcoin_cli bitcoinIII-cli
 
 # Local variables:
 # mode: shell-script

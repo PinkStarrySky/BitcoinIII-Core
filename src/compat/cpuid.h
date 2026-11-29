@@ -1,9 +1,9 @@
-// Copyright (c) 2017-2022 The BitcoinIII Core developers
+// Copyright (c) 2017-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_COMPAT_CPUID_H
-#define BITCOINIII_COMPAT_CPUID_H
+#ifndef BITCOIN_COMPAT_CPUID_H
+#define BITCOIN_COMPAT_CPUID_H
 
 #if defined(__x86_64__) || defined(__amd64__) || defined(__i386__)
 #define HAVE_GETCPUID
@@ -23,4 +23,4 @@ void static inline GetCPUID(uint32_t leaf, uint32_t subleaf, uint32_t& a, uint32
 }
 
 #endif // defined(__x86_64__) || defined(__amd64__) || defined(__i386__)
-#endif // BITCOINIII_COMPAT_CPUID_H
+#endif // BITCOIN_COMPAT_CPUID_H

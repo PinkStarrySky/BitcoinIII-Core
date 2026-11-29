@@ -2,12 +2,12 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_CUCKOOCACHE_H
-#define BITCOINIII_CUCKOOCACHE_H
+#ifndef BITCOIN_CUCKOOCACHE_H
+#define BITCOIN_CUCKOOCACHE_H
 
 #include <util/fastrange.h>
 
-#include <algorithm> // std::find
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -485,4 +485,4 @@ public:
 };
 } // namespace CuckooCache
 
-#endif // BITCOINIII_CUCKOOCACHE_H
+#endif // BITCOIN_CUCKOOCACHE_H

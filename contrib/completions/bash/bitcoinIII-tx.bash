@@ -1,15 +1,15 @@
 # bash programmable completion for bitcoinIII-tx(1)
-# Copyright (c) 2016-2022 The BitcoinIII Core developers
+# Copyright (c) 2016-present The Bitcoin Core developers
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-_bitcoinIII_tx() {
+_bitcoin_tx() {
     local cur prev words=() cword
-    local bitcoinIII_tx
+    local bitcoin_tx
 
     # save and use original argument to invoke bitcoinIII-tx for -help
     # it might not be in $PATH
-    bitcoinIII_tx="$1"
+    bitcoin_tx="$1"
 
     COMPREPLY=()
     _get_comp_words_by_ref -n =: cur prev words cword
@@ -29,13 +29,13 @@ _bitcoinIII_tx() {
         # only options (or an uncompletable hex-string) allowed
         # parse bitcoinIII-tx -help for options
         local helpopts
-        helpopts=$($bitcoinIII_tx -help | sed -e '/^  -/ p' -e d )
+        helpopts=$($bitcoin_tx -help | sed -e '/^  -/ p' -e d )
         COMPREPLY=( $( compgen -W "$helpopts" -- "$cur" ) )
     else
         # only commands are allowed
         # parse -help for commands
         local helpcmds
-        helpcmds=$($bitcoinIII_tx -help | sed -e '1,/Commands:/d' -e 's/=.*/=/' -e '/^  [a-z]/ p' -e d )
+        helpcmds=$($bitcoin_tx -help | sed -e '1,/Commands:/d' -e 's/=.*/=/' -e '/^  [a-z]/ p' -e d )
         COMPREPLY=( $( compgen -W "$helpcmds" -- "$cur" ) )
     fi
 
@@ -46,7 +46,7 @@ _bitcoinIII_tx() {
 
     return 0
 } &&
-complete -F _bitcoinIII_tx bitcoinIII-tx
+complete -F _bitcoin_tx bitcoinIII-tx
 
 # Local variables:
 # mode: shell-script

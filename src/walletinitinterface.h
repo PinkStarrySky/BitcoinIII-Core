@@ -1,9 +1,9 @@
-// Copyright (c) 2017-2021 The BitcoinIII Core developers
+// Copyright (c) 2017-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_WALLETINITINTERFACE_H
-#define BITCOINIII_WALLETINITINTERFACE_H
+#ifndef BITCOIN_WALLETINITINTERFACE_H
+#define BITCOIN_WALLETINITINTERFACE_H
 
 class ArgsManager;
 
@@ -27,4 +27,4 @@ public:
 
 extern const WalletInitInterface& g_wallet_init_interface;
 
-#endif // BITCOINIII_WALLETINITINTERFACE_H
+#endif // BITCOIN_WALLETINITINTERFACE_H

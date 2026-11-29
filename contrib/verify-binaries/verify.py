@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-# Copyright (c) 2020-2021 The BitcoinIII Core developers
+# Copyright (c) 2020-present The Bitcoin Core developers
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
-"""Script for verifying BitcoinIII Core release binaries.
+"""Script for verifying Bitcoin Core release binaries.
 
 This script attempts to download the sum file SHA256SUMS and corresponding
 signature file SHA256SUMS.asc from bitcoincore.org and bitcoin.org and
@@ -15,7 +15,7 @@ here, but by default is based upon local GPG trust settings.
 
 The builder keys are available in the guix.sigs repo:
 
-    https://github.com/bitcoinIII-core/guix.sigs/tree/main/builder-keys
+    https://github.com/bitcoin-core/guix.sigs/tree/main/builder-keys
 
 If a minimum good, trusted signature threshold is met on the sum file, we then
 download the files specified in SHA256SUMS, and check if the hashes of these
@@ -39,8 +39,6 @@ import sys
 import shutil
 import tempfile
 import textwrap
-import urllib.request
-import urllib.error
 import enum
 from hashlib import sha256
 from pathlib import PurePath, Path
@@ -48,7 +46,7 @@ from pathlib import PurePath, Path
 # The primary host; this will fail if we can't retrieve files from here.
 HOST1 = "https://bitcoincore.org"
 HOST2 = "https://bitcoin.org"
-VERSIONPREFIX = "bitcoinIII-core-"
+VERSIONPREFIX = "bitcoin-core-"
 SUMS_FILENAME = 'SHA256SUMS'
 SIGNATUREFILENAME = f"{SUMS_FILENAME}.asc"
 
@@ -116,18 +114,6 @@ def download_with_wget(remote_file, local_file):
     return result.returncode == 0, result.stdout.decode().rstrip()
 
 
-def download_lines_with_urllib(url) -> tuple[bool, list[str]]:
-    """Get (success, text lines of a file) over HTTP."""
-    try:
-        return (True, [
-            line.strip().decode() for line in urllib.request.urlopen(url).readlines()])
-    except urllib.error.HTTPError as e:
-        log.warning(f"HTTP request to {url} failed (HTTPError): {e}")
-    except Exception as e:
-        log.warning(f"HTTP request to {url} failed ({e})")
-    return (False, [])
-
-
 def verify_with_gpg(
     filename,
     signature_filename,
@@ -146,11 +132,6 @@ def verify_with_gpg(
     log.debug(f'Result from GPG ({result.returncode}): {result.stdout.decode()}')
     log.debug(f"{gpg_data}")
     return result.returncode, gpg_data
-
-
-def remove_files(filenames):
-    for filename in filenames:
-        os.remove(filename)
 
 
 class SigData:
@@ -246,8 +227,8 @@ def files_are_equal(filename1, filename2):
     eq = contents1 == contents2
 
     if not eq:
-        with open(filename1, 'r', encoding='utf-8') as f1, \
-                open(filename2, 'r', encoding='utf-8') as f2:
+        with open(filename1, 'r') as f1, \
+                open(filename2, 'r') as f2:
             f1lines = f1.readlines()
             f2lines = f2.readlines()
 
@@ -378,7 +359,7 @@ def verify_shasums_signature(
 
     # Decide which keys we trust, though not "trust" in the GPG sense, but rather
     # which pubkeys convince us that this sums file is legitimate. In other words,
-    # which pubkeys within the BitcoinIII community do we trust for the purposes of
+    # which pubkeys within the Bitcoin community do we trust for the purposes of
     # binary verification?
     trusted_keys = set()
     if args.trusted_keys:
@@ -426,7 +407,7 @@ def verify_shasums_signature(
 def parse_sums_file(sums_file_path: str, filename_filter: list[str]) -> list[list[str]]:
     # extract hashes/filenames of binaries to verify from hash file;
     # each line has the following format: "<hash> <binary_filename>"
-    with open(sums_file_path, 'r', encoding='utf8') as hash_file:
+    with open(sums_file_path, 'r') as hash_file:
         return [line.split()[:2] for line in hash_file if len(filename_filter) == 0 or any(f in line for f in filename_filter)]
 
 
@@ -453,7 +434,7 @@ def verify_binary_hashes(hashes_to_verify: list[list[str]]) -> tuple[ReturnCode,
 
 
 def verify_published_handler(args: argparse.Namespace) -> ReturnCode:
-    WORKINGDIR = Path(tempfile.gettempdir()) / f"bitcoinIII_verify_binaries.{args.version}"
+    WORKINGDIR = Path(tempfile.gettempdir()) / f"bitcoin_verify_binaries.{args.version}"
 
     def cleanup():
         log.info("cleaning up files")
@@ -673,7 +654,7 @@ def main():
     pub_parser.set_defaults(func=verify_published_handler)
     pub_parser.add_argument(
         'version', type=str, help=(
-            f'version of the bitcoinIII release to download; of the format '
+            f'version of the bitcoin release to download; of the format '
             f'{VERSION_FORMAT}. Example: {VERSION_EXAMPLE}')
     )
     pub_parser.add_argument(

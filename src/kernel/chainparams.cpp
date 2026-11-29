@@ -1,51 +1,40 @@
 // Copyright (c) 2010 Satoshi Nakamoto
-// Copyright (c) 2009-2021 The BitcoinIII Core developers
+// Copyright (c) 2009-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-/* ALL GENESIS BLOCK HASHES ARE COMPUTED VIA SHA-256d!
- * This includes all testnets, as all of their fork heights are still non-zero.
- * Therefore, they would always require the Genesis block hash to be SHA-256d.
-*/
-
 #include <kernel/chainparams.h>
 
+#include <arith_uint256.h>
 #include <chainparamsseeds.h>
 #include <consensus/amount.h>
 #include <consensus/merkle.h>
 #include <consensus/params.h>
+#include <crypto/hex_base.h>
 #include <hash.h>
 #include <kernel/messagestartchars.h>
-#include <logging.h>
 #include <primitives/block.h>
 #include <primitives/transaction.h>
 #include <script/interpreter.h>
 #include <script/script.h>
 #include <uint256.h>
 #include <util/chaintype.h>
+#include <util/log.h>
 #include <util/strencodings.h>
-#include <arith_uint256.h>
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cstdint>
 #include <cstring>
-#include <cinttypes>
-#include <thread>
-#include <fstream>
-#include <type_traits>
+#include <iterator>
+#include <limits>
+#include <map>
+#include <span>
+#include <stdexcept>
+#include <utility>
 
 using namespace util::hex_literals;
-
-// Workaround MSVC bug triggering C7595 when calling consteval constructors in
-// initializer lists.
-// A fix may be on the way:
-// https://developercommunity.visualstudio.com/t/consteval-conversion-function-fails/1579014
-#if defined(_MSC_VER)
-auto consteval_ctor(auto&& input) { return input; }
-#else
-#define consteval_ctor(input) (input)
-#endif
 
 static CBlock CreateGenesisBlock(const char* pszTimestamp, const CScript& genesisOutputScript, uint32_t nTime, uint32_t nNonce, uint32_t nBits, int32_t nVersion, const CAmount& genesisReward)
 {
@@ -68,169 +57,13 @@ static CBlock CreateGenesisBlock(const char* pszTimestamp, const CScript& genesi
     return genesis;
 }
 
-/**
- * Build the genesis block. Note that the output of its generation
- * transaction cannot be spent since it did not originally exist in the
- * database.
- *
- * CBlock(hash=000000000019d6, ver=1, hashPrevBlock=00000000000000, hashMerkleRoot=4a5e1e, nTime=1231006505, nBits=1d00ffff, nNonce=2083236893, vtx=1)
- *   CTransaction(hash=4a5e1e, ver=1, vin.size=1, vout.size=1, nLockTime=0)
- *     CTxIn(COutPoint(000000, -1), coinbase 04ffff001d0104455468652054696d65732030332f4a616e2f32303039204368616e63656c6c6f72206f6e206272696e6b206f66207365636f6e64206261696c6f757420666f722062616e6b73)
- *     CTxOut(nValue=50.00000000, scriptPubKey=0x5F1DF16B2B704C8A578D0B)
- *   vMerkleTree: 4a5e1e
- */
+/** Build the genesis block. Its generation output is not spendable. */
 static CBlock CreateGenesisBlock(uint32_t nTime, uint32_t nNonce, uint32_t nBits, int32_t nVersion, const CAmount& genesisReward)
 {
     const char* pszTimestamp = "IMF 15/Apr/2026 Fiscal Policy Under Pressure: High Debt, Rising Risks";
-    const CScript genesisOutputScript = CScript() << ParseHex("04678afdb0fe5548271967f1a67130b7105cd6a828e03909a67962e0ea1f61deb649f6bc3f4cef38c4f35504e51ec112de5c384df7ba0b8d578a4c702b6bf11d5f") << OP_CHECKSIG;
+    const CScript genesisOutputScript = CScript() << "04678afdb0fe5548271967f1a67130b7105cd6a828e03909a67962e0ea1f61deb649f6bc3f4cef38c4f35504e51ec112de5c384df7ba0b8d578a4c702b6bf11d5f"_hex << OP_CHECKSIG;
     return CreateGenesisBlock(pszTimestamp, genesisOutputScript, nTime, nNonce, nBits, nVersion, genesisReward);
 }
-
-static void MineGenesisBlockThread(CBlock *global_genesis,
-                                   CBlock  genesis,
-                                   std::mutex *mutex,
-                                   std::atomic<bool> *bye,
-                                   uint32_t nthreads,
-                                   uint32_t soffset,
-                                   arith_uint256 *target,
-                                   arith_uint256 *global_best,
-                                   uint64_t prog = 0) {
-    arith_uint256 local_best = UintToArith256(uint256{"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"});
-    arith_uint256 hash;
-    genesis.nNonce += soffset;
-    uint32_t prev;
-    while (!bye->load() && (hash = UintToArith256(genesis.GetSHA256dHash())) > *target) {
-        if (hash < local_best) {
-            local_best = hash;
-            if (local_best < *global_best) {
-                mutex->lock();
-                std::fprintf(stdout,
-                             "New best: %s\nnNonce: %u\nnTime: %u\n--------\n",
-                             genesis.GetSHA256dHash().ToString().c_str(),
-                             genesis.nNonce,
-                             genesis.nTime);
-                *global_best = local_best;
-                mutex->unlock();
-            }
-        }
-        prev = genesis.nNonce;
-        genesis.nNonce += nthreads;
-        if (genesis.nNonce < prev)
-            ++genesis.nTime;
-    }
-    mutex->lock();
-    if (bye->load()) {
-        mutex->unlock();
-        return;
-    }
-    bye->store(true);
-    *global_best = hash;
-    *global_genesis = genesis;
-    mutex->unlock();
-}
-
-static void MineGenesisBlock(CBlock &genesis,
-                             const char *network,
-                             uint32_t override_nBits = 0x1c0fffff,
-                             uint64_t prog = 100'000'000) {
-    bool negative = false;
-    bool overflow = false;
-    arith_uint256 target;
-    target.SetCompact(override_nBits ? override_nBits : genesis.nBits, &negative, &overflow);
-    if (negative || overflow || target == 0) {
-        std::fprintf(stderr, "Error: bad target!\n");
-        std::abort();
-    }
-    arith_uint256 best = UintToArith256(uint256{"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"});
-    arith_uint256 hash;
-    std::mutex mutex;
-    int32_t hthreads = std::thread::hardware_concurrency();
-    uint32_t nthreads = hthreads <= 0 ? 1 : hthreads;
-    std::atomic<bool> bye = false;
-    uint32_t counter = 0;
-    std::vector<std::thread> threads;
-    while (counter < nthreads) {
-        threads.emplace_back(&MineGenesisBlockThread,
-                             &genesis,
-                             genesis,
-                             &mutex,
-                             &bye,
-                             nthreads,
-                             counter++,
-                             &target,
-                             &best,
-                             prog);
-    }
-    for (std::thread &t : threads)
-        t.join();
-    std::fprintf(stdout,
-                 "FOUND %s GENESIS BLOCK!\nHash: %s\nnNonce: %u\nnTime: %u\nMerkleRoot: %s\n",
-                 network,
-                 genesis.GetSHA256dHash().ToString().c_str(),
-                 genesis.nNonce,
-                 genesis.nTime,
-                 genesis.hashMerkleRoot.ToString().c_str());
-    std::string opath = network;
-    opath += "-GENESIS.json";
-    std::ofstream out{opath, std::ios_base::out | std::ios_base::trunc};
-    if (out.good())
-        out << "{\n  \"network\": \"" << network << "\",\n  \"hash\": \"" << genesis.GetSHA256dHash().ToString() << "\",\n  \"nNonce\": " << genesis.nNonce << ",\n \"nTime\": " << genesis.nTime << ",\n  \"merkle_root\": \"" << genesis.hashMerkleRoot.ToString() << "\"\n}\n";
-    out.close();
-    std::abort();
-}
-
-/* static void MineGenesisBlock(CBlock &genesis, const char *network, uint64_t prog = 0, uint64_t starting_its = 0) {
-    bool negative = false;
-    bool overflow = false;
-    arith_uint256 target;
-    target.SetCompact(genesis.nBits, &negative, &overflow);
-    if (negative || overflow || target == 0) {
-        std::fprintf(stderr, "Error: bad target!\n");
-        std::abort();
-    }
-    arith_uint256 best = UintToArith256(uint256{"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"});
-    arith_uint256 hash;
-    uint64_t its = 0; // number of iterations from the starting Genesis block parameters required to find target hash
-    if (starting_its) {
-        its = starting_its;
-        uint64_t bigg = 0x0000000100000000ull;
-        genesis.nTime  += (its / bigg);
-        genesis.nNonce += (its % bigg); // I will not add 1, so the very first hash will be a repeat.
-    }
-    while ((hash = UintToArith256(genesis.GetSHA256dHash())) > target) {
-        if (hash < best) {
-            std::fprintf(stdout,
-                         "New best: %s\nnNonce: %u\nnTime: %u\n----------------\n",
-                         genesis.GetSHA256dHash().ToString().c_str(),
-                         genesis.nNonce,
-                         genesis.nTime);
-            best = hash;
-        }
-        ++genesis.nNonce;
-        if (genesis.nNonce == 0) {
-            ++genesis.nTime;
-            std::fprintf(stdout, "Had to wrap nonce - incremented time.\n");
-        }
-        if (prog && its % prog == 0)
-            std::fprintf(stdout, "Iterations: %" PRIu64 "\n", its);
-        ++its;
-    }
-    std::fprintf(stdout,
-                 "FOUND %s GENESIS BLOCK!\nHash: %s\nnNonce: %u\nnTime: %u\nMerkleRoot: %s\nIterations: %" PRIu64 "\n",
-                 network,
-                 genesis.GetSHA256dHash().ToString().c_str(),
-                 genesis.nNonce,
-                 genesis.nTime,
-                 genesis.hashMerkleRoot.ToString().c_str(),
-                 its);
-    std::string opath = network;
-    opath += "-GENESIS.json";
-    std::ofstream out{opath, std::ios_base::out | std::ios_base::trunc};
-    if (out.good())
-        out << "{\n  \"network\": \"" << network << "\",\n  \"hash\": \"" << genesis.GetSHA256dHash().ToString() << "\",\n  \"nNonce\": " << genesis.nNonce << ",\n \"nTime\": " << genesis.nTime << ",\n  \"merkle_root\": \"" << genesis.hashMerkleRoot.ToString() << "\"\n}\n";
-    out.close();
-    std::abort();
-} */
 
 /**
  * Main network on which people trade goods and services.
@@ -242,21 +75,17 @@ public:
         consensus.signet_blocks = false;
         consensus.signet_challenge.clear();
         consensus.nSubsidyHalvingInterval = 210000;
-        /* consensus.script_flag_exceptions.emplace( // BIP16 exception
-            uint256{"000000000c226a41e70717f6d4fbdcb6bfb4fdc40831ccc87fa9cfdd2c57bff6"}, SCRIPT_VERIFY_NONE);
-        consensus.script_flag_exceptions.emplace( // Taproot exception
-            uint256{"000000000c226a41e70717f6d4fbdcb6bfb4fdc40831ccc87fa9cfdd2c57bff6"}, SCRIPT_VERIFY_P2SH | SCRIPT_VERIFY_WITNESS); */
         consensus.BIP34Height = 250;
         consensus.BIP34Hash = uint256{"0000000000009aaeefa1cf580a717eb5b87a2f03bb93692f639cf72eb1e888ee"};
-        consensus.BIP65Height = 260; //
-        consensus.BIP66Height = 270; //
-        consensus.CSVHeight = 280; //
-        consensus.SegwitHeight = 290; //
-        consensus.SHA3Height = 30'240; // SHA3-256t PoW Fork Height (15 epochs)
+        consensus.BIP65Height = 260;
+        consensus.BIP66Height = 270;
+        consensus.CSVHeight = 280;
+        consensus.SegwitHeight = 290;
+        consensus.SHA3Height = 30'240;          // SHA3-256t PoW Fork Height (15 epochs)
+        consensus.BC3Height = 64'360;           // BC3Hash and ASERT activate together
         consensus.nBitsSHA3Height = 0x1d00ffff; // nBits at SHA3-256t fork height (diff=1)
-        consensus.SHA3VersionBit    = SHA3_VBIT; // version bit required to be set in all post-fork blocks
-        consensus.SHA3VersionBitIdx = SHA3_VBIT_IDX; // index of version bit (12)
-        consensus.MinBIP9WarningHeight = 2306; // segwit activation height + miner confirmation window
+        consensus.nBitsBC3Height  = 0x1c0ffff0; // nBits at BC3Hash+ASERT fork height (diff=16)
+        consensus.MinBIP9WarningHeight = 2306;  // segwit activation height + miner confirmation window
         consensus.powLimit = uint256{"00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"};
         consensus.nPowTargetTimespan = 14 * 24 * 60 * 60; // two weeks
         consensus.nPowTargetSpacing = 10 * 60;
@@ -266,8 +95,8 @@ public:
         consensus.fPowAllowMinDifficultyBlocks = false;
         consensus.enforce_BIP94 = false;
         consensus.fPowNoRetargeting = false;
-        consensus.nRuleChangeActivationThreshold = 1815; // 90% of 2016
-        consensus.nMinerConfirmationWindow = 2016; // nPowTargetTimespan / nPowTargetSpacing
+        consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].threshold = 1815;
+        consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].period = 2016;
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].bit = 28;
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].nStartTime = Consensus::BIP9Deployment::NEVER_ACTIVE;
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].nTimeout = Consensus::BIP9Deployment::NO_TIMEOUT;
@@ -276,13 +105,13 @@ public:
         // Deployment of Taproot (BIPs 340-342)
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].bit = 2;
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nStartTime = 1777300000;
-        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nTimeout =   1777300000 + 31536000;
+        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nTimeout = 1777300000 + 31536000;
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].min_activation_height = 2016;
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].threshold = 1815; // 90%
-        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].period    = 2016;
+        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].period = 2016;
 
-        consensus.nMinimumChainWork = uint256{"0000000000000000000000000000000000000000000000a80729e09a5aa957f5"}; // Chainwork at block 56950
-        consensus.defaultAssumeValid = uint256{"0000000000001c407126f3c5787d8aba9d1c9f0cae48ac752ebdd2e1921bf969"}; // Block 56950
+        consensus.nMinimumChainWork = uint256{"0000000000000000000000000000000000000000000000a844a211189400f35f"};  // Chainwork at block 64390
+        consensus.defaultAssumeValid = uint256{"000000000dbb2ffe8ccc3561b7db675dbdfe663a66a4a3b7a1bba74a7cc70662"}; // Block 64390
 
         pchMessageStart[0] = 0x8a;
         pchMessageStart[1] = 0x34;
@@ -290,12 +119,10 @@ public:
         pchMessageStart[3] = 0x76;
         nDefaultPort = 38338;
         nPruneAfterHeight = 200000;
-        m_assumed_blockchain_size = 0; // 10;
-        m_assumed_chain_state_size = 0; // 10;
+        m_assumed_blockchain_size = 0;
+        m_assumed_chain_state_size = 0;
 
-        // genesis = CreateGenesisBlock(1777245001, 360582665, 0x1d00ffff, 1, 50 * COIN);
         genesis = CreateGenesisBlock(1777245555, 2442659435, 0x1d00ffff, 1, 50 * COIN);
-        // MineGenesisBlock(genesis, "MAINNET", 0x1c00ffff);
         consensus.hashGenesisBlock = genesis.GetSHA256dHash();
         assert(consensus.hashGenesisBlock == uint256{"000000000c226a41e70717f6d4fbdcb6bfb4fdc40831ccc87fa9cfdd2c57bff6"});
         assert(genesis.hashMerkleRoot == uint256{"8e1df52fddd25c460304ff8ea7bcb570850bf0b0c027eecf8ebf8ab17d3e93b1"});
@@ -307,9 +134,6 @@ public:
         // release ASAP to avoid it where possible.
         vSeeds.emplace_back("seed.bc3.network.");
         vSeeds.emplace_back("seed.bc3pool.org.");
-        // ^^^ Currently point to static A/AAAA records on Cloudflare of well-known, trusted nodes' IP addresses.
-        // I will set up proper DNS seeders soon and authoritative nameservers for "seed.bc3.network" and "seed.bc3pool.org".
-        // They will run either "sipa/bitcoin-seeder", or something more modern.
 
         base58Prefixes[PUBKEY_ADDRESS] = std::vector<unsigned char>(1,0);
         base58Prefixes[SCRIPT_ADDRESS] = std::vector<unsigned char>(1,5);
@@ -341,34 +165,42 @@ public:
                 { 22810, uint256{"00000000000003a8c623c46ffb4c99bef3c9b662b6de81364d41be0c56f988cf"}},
                 { 28829, uint256{"000000000000000873d78aa1ca70007bd63a6db79de852f90f935313fe96b199"}},
                 { 30239, uint256{"000000000000000415a74b85128a7dd1dd1fa4205bdc0ef7d155fc377676d230"}}, // Last SHA-256d block
-                { 30240, uint256{"000000007c535e87764888eaf5d38359e2ba731a9fc075d01448cd90616575ab"}}, // FORK BLOCK - first SHA3-256t block
+                { 30240, uint256{"000000007c535e87764888eaf5d38359e2ba731a9fc075d01448cd90616575ab"}}, // SHA3-256t FORK BLOCK - first SHA3-256t block
                 { 38337, uint256{"000000000091a6e8fa13d42afdb70e480aee879b41b3abfabb92575b9925d90c"}},
                 { 43713, uint256{"000000000006e7f0308b7e608890942f9943e09ce4bb346d09a9072163831099"}},
-                { 50204, uint256{"000000000000000d86fac3183ea143e4296f835e77a7f00c8dd267a5217be78e"}}, // Lowest hash since fork, at time of writing
-                { 56950, uint256{"0000000000001c407126f3c5787d8aba9d1c9f0cae48ac752ebdd2e1921bf969"}}
+                { 56950, uint256{"0000000000001c407126f3c5787d8aba9d1c9f0cae48ac752ebdd2e1921bf969"}},
+                { 64352, uint256{"00000000000028b1b4ed56bae3247e2bd309b0b882a4cbc928d93a7c673eb1b4"}},
+                { 64359, uint256{"00000000000008cc8b3b25f3d32ea394097e8234a340ce2bda1a20cff2ce1992"}}, // last SHA3-256t block
+                { 64360, uint256{"000000000da56f194224134e40a1d3d93fd1aa6bd00d54d3b59b2f1e8c823b06"}}, // BC3Hash + aserti9-2d FORK BLOCK
+                { 64390, uint256{"000000000dbb2ffe8ccc3561b7db675dbdfe663a66a4a3b7a1bba74a7cc70662"}}
             }
         };
 
         m_assumeutxo_data = {};
 
-        /* // Raw output from `getchaintxstats 2016` at height 56950, used for `chainTxData` below:
+        /* at height 64352: getchaintxstats 2016
         {
-            "time": 1786886273,
-            "txcount": 330112,
-            "window_final_block_hash": "0000000000001c407126f3c5787d8aba9d1c9f0cae48ac752ebdd2e1921bf969",
-            "window_final_block_height": 56950,
+            "time": 1791557035,
+            "txcount": 588721,
+            "window_final_block_hash": "00000000000028b1b4ed56bae3247e2bd309b0b882a4cbc928d93a7c673eb1b4",
+            "window_final_block_height": 64352,
             "window_block_count": 2016,
-            "window_interval": 368596,
-            "window_tx_count": 4163,
-            "txrate": 0.01129420829309054
+            "window_interval": 2007472,
+            "window_tx_count": 13572,
+            "txrate": 0.006760741868379733
         }
         */
-
         chainTxData = ChainTxData{
-            // Data from RPC at height 56950: `getchaintxstats 2016`.
-            .nTime    = 1786886273,
-            .tx_count = 330112,
-            .dTxRate  = 0.01129420829309054
+            // Data from RPC at height 64352: `getchaintxstats 2016`.
+            .nTime = 1791557035,
+            .tx_count = 588721,
+            .dTxRate = 0.006760741868379733
+        };
+
+        // ASERT-safe commitment bound; see doc/bc3/asert-headersync.md.
+        m_headers_sync_params = HeadersSyncParams{
+            .commitment_period = 250,
+            .redownload_buffer_size = 15218,
         };
     }
 };
@@ -383,18 +215,16 @@ public:
         consensus.signet_blocks = false;
         consensus.signet_challenge.clear();
         consensus.nSubsidyHalvingInterval = 210000;
-        /* consensus.script_flag_exceptions.emplace( // BIP16 exception
-            uint256{"0000000022d1be6a55d804e774153f263f29523ff058cb2a00376362da78a8f6"}, SCRIPT_VERIFY_NONE); */
         consensus.BIP34Height = 250;
         consensus.BIP34Hash = uint256{};
-        consensus.BIP65Height = 260; //
-        consensus.BIP66Height = 270; //
-        consensus.CSVHeight = 280; //
-        consensus.SegwitHeight = 290; //
+        consensus.BIP65Height = 260;
+        consensus.BIP66Height = 270;
+        consensus.CSVHeight = 280;
+        consensus.SegwitHeight = 290;
         consensus.SHA3Height = 2016;
+        consensus.BC3Height = 64360;
         consensus.nBitsSHA3Height = 0x1d00ffff; // nBits at SHA3-256t fork height (diff=1)
-        consensus.SHA3VersionBit = SHA3_VBIT; // version bit required to be set in all post-fork blocks
-        consensus.MinBIP9WarningHeight = 2306; // segwit activation height + miner confirmation window
+        consensus.MinBIP9WarningHeight = 2306;  // segwit activation height + miner confirmation window
         consensus.powLimit = uint256{"00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"};
         consensus.nPowTargetTimespan = 14 * 24 * 60 * 60; // two weeks
         consensus.nPowTargetSpacing = 10 * 60;
@@ -404,8 +234,8 @@ public:
         consensus.fPowAllowMinDifficultyBlocks = true;
         consensus.enforce_BIP94 = false;
         consensus.fPowNoRetargeting = false;
-        consensus.nRuleChangeActivationThreshold = 1512; // 75% for testchains
-        consensus.nMinerConfirmationWindow = 2016; // nPowTargetTimespan / nPowTargetSpacing
+        consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].threshold = 1512;
+        consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].period = 2016;
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].bit = 28;
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].nStartTime = Consensus::BIP9Deployment::NEVER_ACTIVE;
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].nTimeout = Consensus::BIP9Deployment::NO_TIMEOUT;
@@ -414,10 +244,10 @@ public:
         // Deployment of Taproot (BIPs 340-342)
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].bit = 2;
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nStartTime = 1777300000;
-        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nTimeout   = 1777300000 + 31536000;
+        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nTimeout = 1777300000 + 31536000;
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].min_activation_height = 0; // No activation delay
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].threshold = 1512; // 75%
-        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].period    = 2016;
+        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].period = 2016;
 
         consensus.nMinimumChainWork = uint256{"0000000000000000000000000000000000000000000000000000000000000000"};
         consensus.defaultAssumeValid = uint256{"0000000022d1be6a55d804e774153f263f29523ff058cb2a00376362da78a8f6"};
@@ -431,24 +261,13 @@ public:
         m_assumed_blockchain_size = 200;
         m_assumed_chain_state_size = 19;
 
-        /*
-         * 0000000022d1be6a55d804e774153f263f29523ff058cb2a00376362da78a8f6
-         * 102859864
-         * 1777250000
-         * 8e1df52fddd25c460304ff8ea7bcb570850bf0b0c027eecf8ebf8ab17d3e93b1
-         */
         genesis = CreateGenesisBlock(1777250000, 102859864, 0x1d00ffff, 1, 50 * COIN); // same Merkle root, different block hash
-        // MineGenesisBlock(genesis, "TESTNET");
         consensus.hashGenesisBlock = genesis.GetSHA256dHash();
         assert(consensus.hashGenesisBlock == uint256{"0000000022d1be6a55d804e774153f263f29523ff058cb2a00376362da78a8f6"});
         assert(genesis.hashMerkleRoot == uint256{"8e1df52fddd25c460304ff8ea7bcb570850bf0b0c027eecf8ebf8ab17d3e93b1"});
-        
-        
+
         vFixedSeeds.clear();
         vSeeds.clear();
-        // nodes with support for servicebits filtering should be at the top
-        // vSeeds.emplace_back("testnet-seed.bitcoinIII.ddns.net.");
-        
 
         base58Prefixes[PUBKEY_ADDRESS] = std::vector<unsigned char>(1,111);
         base58Prefixes[SCRIPT_ADDRESS] = std::vector<unsigned char>(1,196);
@@ -472,10 +291,13 @@ public:
         m_assumeutxo_data = {};
 
         chainTxData = ChainTxData{
-            // Data from RPC: getchaintxstats 4096 00000000000003fc7967410ba2d0a8a8d50daedc318d43e8baf1a9782c236a57
-            /* .nTime    = 1741042082,
-            .tx_count = 475477615,
-            .dTxRate  = 17.15933950357594, */
+
+        };
+
+        // ASERT-safe commitment bound; see doc/bc3/asert-headersync.md.
+        m_headers_sync_params = HeadersSyncParams{
+            .commitment_period = 250,
+            .redownload_buffer_size = 14460,
         };
     }
 };
@@ -490,20 +312,16 @@ public:
         consensus.signet_blocks = false;
         consensus.signet_challenge.clear();
         consensus.nSubsidyHalvingInterval = 210000;
-        /* consensus.script_flag_exceptions.emplace( // BIP16 exception
-            uint256{"000000005541e67eb6f1851976a2269faf7aeb5195df05e4cd0f9a7649852e7d"}, SCRIPT_VERIFY_NONE);
-        consensus.script_flag_exceptions.emplace( // Taproot exception
-            uint256{"000000005541e67eb6f1851976a2269faf7aeb5195df05e4cd0f9a7649852e7d"}, SCRIPT_VERIFY_P2SH | SCRIPT_VERIFY_WITNESS); */
         consensus.BIP34Height = 250;
         consensus.BIP34Hash = uint256{};
-        consensus.BIP65Height = 260; //
-        consensus.BIP66Height = 270; //
-        consensus.CSVHeight = 280; //
-        consensus.SegwitHeight = 290; //
+        consensus.BIP65Height = 260;
+        consensus.BIP66Height = 270;
+        consensus.CSVHeight = 280;
+        consensus.SegwitHeight = 290;
         consensus.SHA3Height = 2016;
+        consensus.BC3Height = 64360;
         consensus.nBitsSHA3Height = 0x1d00ffff; // nBits at SHA3-256t fork height (diff=1)
-        consensus.SHA3VersionBit = SHA3_VBIT; // version bit required to be set in all post-fork blocks
-        consensus.MinBIP9WarningHeight = 2306; // segwit activation height + miner confirmation window
+        consensus.MinBIP9WarningHeight = 2306;  // segwit activation height + miner confirmation window
         consensus.powLimit = uint256{"00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"};
         consensus.nPowTargetTimespan = 14 * 24 * 60 * 60; // two weeks
         consensus.nPowTargetSpacing = 10 * 60;
@@ -513,8 +331,8 @@ public:
         consensus.fPowAllowMinDifficultyBlocks = true;
         consensus.enforce_BIP94 = true;
         consensus.fPowNoRetargeting = false;
-        consensus.nRuleChangeActivationThreshold = 1512; // 75% for testchains
-        consensus.nMinerConfirmationWindow = 2016; // nPowTargetTimespan / nPowTargetSpacing
+        consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].threshold = 1512;
+        consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].period = 2016;
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].bit = 28;
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].nStartTime = Consensus::BIP9Deployment::NEVER_ACTIVE;
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].nTimeout = Consensus::BIP9Deployment::NO_TIMEOUT;
@@ -523,10 +341,10 @@ public:
         // Deployment of Taproot (BIPs 340-342)
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].bit = 2;
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nStartTime = Consensus::BIP9Deployment::ALWAYS_ACTIVE;
-        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nTimeout   = Consensus::BIP9Deployment::NO_TIMEOUT;
+        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nTimeout = Consensus::BIP9Deployment::NO_TIMEOUT;
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].min_activation_height = 0; // No activation delay
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].threshold = 1512; // 75%
-        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].period    = 2016;
+        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].period = 2016;
 
         consensus.nMinimumChainWork = uint256{"0000000000000000000000000000000000000000000000000000000000000000"};
         consensus.defaultAssumeValid = uint256{"0000000011290b093f8422d064715932d33a17c7ff35a9f965feb3ac73b8dbdc"}; // 0
@@ -537,34 +355,24 @@ public:
         pchMessageStart[3] = 0xa7;
         nDefaultPort = 58338;
         nPruneAfterHeight = 1000;
-        m_assumed_blockchain_size = 0; //1;
-        m_assumed_chain_state_size = 0; //1;
+        m_assumed_blockchain_size = 0;
+        m_assumed_chain_state_size = 0;
 
         const char* testnet4_genesis_msg = "IMF 15/Apr/2026 Fiscal Policy Under Pressure: High Debt, Rising Risks";
         const CScript testnet4_genesis_script = CScript() << "0400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"_hex << OP_CHECKSIG;
         genesis = CreateGenesisBlock(testnet4_genesis_msg,
-                testnet4_genesis_script,
-                1777257000,
-                1609338968,
-                0x1d00ffff,
-                1,
-                50 * COIN);
-        // MineGenesisBlock(genesis, "TESTNET4");
-        /*
-         * 0000000011290b093f8422d064715932d33a17c7ff35a9f965feb3ac73b8dbdc
-         * 1609338968
-         * 1777257000
-         * 6f24d7660ff79dad7cbab144b3da40e063ea34c50ce959b0efcc9bc8d2bbef50
-         */
+                                     testnet4_genesis_script,
+                                     1777257000,
+                                     1609338968,
+                                     0x1d00ffff,
+                                     1,
+                                     50 * COIN);
         consensus.hashGenesisBlock = genesis.GetSHA256dHash();
         assert(consensus.hashGenesisBlock == uint256{"0000000011290b093f8422d064715932d33a17c7ff35a9f965feb3ac73b8dbdc"});
         assert(genesis.hashMerkleRoot == uint256{"6f24d7660ff79dad7cbab144b3da40e063ea34c50ce959b0efcc9bc8d2bbef50"});
 
         vFixedSeeds.clear();
         vSeeds.clear();
-        // nodes with support for servicebits filtering should be at the top
-        // vSeeds.emplace_back("seed.testnet4.bitcoinIII.ddns.net.");
-        
 
         base58Prefixes[PUBKEY_ADDRESS] = std::vector<unsigned char>(1,111);
         base58Prefixes[SCRIPT_ADDRESS] = std::vector<unsigned char>(1,196);
@@ -588,10 +396,13 @@ public:
         m_assumeutxo_data = {};
 
         chainTxData = ChainTxData{
-            // Data from RPC: getchaintxstats 4096 0000000000003ed4f08dbdf6f7d6b271a6bcffce25675cb40aa9fa43179a89f3
-            /* .nTime    = 1741070246,
-            .tx_count = 7653966,
-            .dTxRate  = 1.239174414591965, */
+
+        };
+
+        // ASERT-safe commitment bound; see doc/bc3/asert-headersync.md.
+        m_headers_sync_params = HeadersSyncParams{
+            .commitment_period = 250,
+            .redownload_buffer_size = 16092,
         };
     }
 };
@@ -610,18 +421,13 @@ public:
         if (!options.challenge) {
             bin = "512103ad5e0edad18cb1f0fc0d28a3d4f1f3e445640337489abb10404f2d1e086be430210359ef5021964fe22d6f8e05b2463c9540ce96883fe3b278760f048f5189f2e6c452ae"_hex_v_u8;
             vFixedSeeds = std::vector<uint8_t>(std::begin(chainparams_seed_signet), std::end(chainparams_seed_signet));
-            // vSeeds.emplace_back("seed.signet.bitcoinIII.ddns.net.");
-            
 
             consensus.nMinimumChainWork = uint256{"0000000000000000000000000000000000000000000000000000000000000000"};
             consensus.defaultAssumeValid = uint256{"0000000002945238d1ab4bcc22adbf6cdd9f3f72c907d298d55d70a885657854"};
-            m_assumed_blockchain_size = 0; //9;
-            m_assumed_chain_state_size = 0; //1;
+            m_assumed_blockchain_size = 0;
+            m_assumed_chain_state_size = 0;
             chainTxData = ChainTxData{
-                // Data from RPC: getchaintxstats 4096 000000895a110f46e59eb82bbc5bfb67fa314656009c295509c21b4999f5180a
-                /* .nTime    = 1741019645,
-                .tx_count = 16540736,
-                .dTxRate  = 1.064918879911595, */
+
             };
         } else {
             bin = *options.challenge;
@@ -634,7 +440,7 @@ public:
                 0,
                 0,
             };
-            LogPrintf("Signet with challenge %s\n", HexStr(bin));
+            LogInfo("Signet with challenge %s", HexStr(bin));
         }
 
         if (options.seeds) {
@@ -652,8 +458,8 @@ public:
         consensus.CSVHeight = 1;
         consensus.SegwitHeight = 1;
         consensus.SHA3Height = 2016;
-        consensus.nBitsSHA3Height = 0x1d00ffff; // nBits at SHA3-256t fork height (diff=1)
-        consensus.SHA3VersionBit = SHA3_VBIT; // version bit required to be set in all post-fork blocks
+        consensus.BC3Height = 64360;
+        consensus.nBitsSHA3Height = 0x1d00ffff;           // nBits at SHA3-256t fork height (diff=1)
         consensus.nPowTargetTimespan = 14 * 24 * 60 * 60; // two weeks
         consensus.nPowTargetSpacing = 10 * 60;
 
@@ -662,10 +468,12 @@ public:
         consensus.fPowAllowMinDifficultyBlocks = false;
         consensus.enforce_BIP94 = false;
         consensus.fPowNoRetargeting = false;
-        consensus.nRuleChangeActivationThreshold = 1815; // 90% of 2016
-        consensus.nMinerConfirmationWindow = 2016; // nPowTargetTimespan / nPowTargetSpacing
+        consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].threshold = 1815;
+        consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].period = 2016;
         consensus.MinBIP9WarningHeight = 0;
         consensus.powLimit = uint256{"00000377ae000000000000000000000000000000000000000000000000000000"};
+        // Signet also lacks BCHN's 32-bit headroom (its limit is 234 bits).
+        consensus.fASERTUseWideArithmetic = true;
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].bit = 28;
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].nStartTime = Consensus::BIP9Deployment::NEVER_ACTIVE;
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].nTimeout = Consensus::BIP9Deployment::NO_TIMEOUT;
@@ -674,10 +482,10 @@ public:
         // Deployment of Taproot (BIPs 340-342)
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].bit = 2;
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nStartTime = Consensus::BIP9Deployment::ALWAYS_ACTIVE;
-        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nTimeout   = Consensus::BIP9Deployment::NO_TIMEOUT;
+        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nTimeout = Consensus::BIP9Deployment::NO_TIMEOUT;
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].min_activation_height = 0; // No activation delay
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].threshold = 1815; // 90%
-        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].period    = 2016;
+        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].period = 2016;
 
         // message start is defined as the first 4 bytes of the sha256d of the block script
         HashWriter h{};
@@ -688,15 +496,7 @@ public:
         nDefaultPort = 48338;
         nPruneAfterHeight = 1000;
 
-        /*
-         * 0000000002945238d1ab4bcc22adbf6cdd9f3f72c907d298d55d70a885657854
-         * 753062192
-         * 1777260000
-         * 8e1df52fddd25c460304ff8ea7bcb570850bf0b0c027eecf8ebf8ab17d3e93b1
-         */
-
         genesis = CreateGenesisBlock(1777260000, 753062192, 0x1d00ffff, 1, 50 * COIN);
-        // MineGenesisBlock(genesis, "SIGNET");
         consensus.hashGenesisBlock = genesis.GetSHA256dHash();
         assert(consensus.hashGenesisBlock == uint256{"0000000002945238d1ab4bcc22adbf6cdd9f3f72c907d298d55d70a885657854"});
         assert(genesis.hashMerkleRoot == uint256{"8e1df52fddd25c460304ff8ea7bcb570850bf0b0c027eecf8ebf8ab17d3e93b1"});
@@ -713,6 +513,12 @@ public:
 
         fDefaultConsistencyChecks = false;
         m_is_mockable_chain = false;
+
+        // ASERT-safe commitment bound; see doc/bc3/asert-headersync.md.
+        m_headers_sync_params = HeadersSyncParams{
+            .commitment_period = 250,
+            .redownload_buffer_size = 15724,
+        };
     }
 };
 
@@ -731,13 +537,15 @@ public:
         consensus.nSubsidyHalvingInterval = 150;
         consensus.BIP34Height = 1; // Always active unless overridden
         consensus.BIP34Hash = uint256();
-        consensus.BIP65Height = 1;  // Always active unless overridden
-        consensus.BIP66Height = 1;  // Always active unless overridden
-        consensus.CSVHeight = 1;    // Always active unless overridden
+        consensus.BIP65Height = 1; // Always active unless overridden
+        consensus.BIP66Height = 1; // Always active unless overridden
+        consensus.CSVHeight = 1; // Always active unless overridden
         consensus.SegwitHeight = 0; // Always active unless overridden
         consensus.SHA3Height = 2016;
+        consensus.BC3Height = 4032;
+        consensus.nBitsBC3Height = 0x207fffff; // Mineable fixed reset on regtest.
+        consensus.fASERTUseWideArithmetic = true;
         consensus.nBitsSHA3Height = 0x1d00ffff; // nBits at SHA3-256t fork height (diff=1)
-        consensus.SHA3VersionBit = SHA3_VBIT; // version bit required to be set in all post-fork blocks
         consensus.MinBIP9WarningHeight = 0;
         consensus.powLimit = uint256{"7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"};
         consensus.nPowTargetTimespan = 24 * 60 * 60; // one day
@@ -745,11 +553,35 @@ public:
 
         assert(consensus.SHA3Height % consensus.DifficultyAdjustmentInterval() == 0); // SHA3-256t fork height MUST be a multiple of the DA interval
 
+        consensus.test_easy_mining = opts.easy_mining;
+        if (opts.sha3_height) {
+            if (*opts.sha3_height <= 0 || *opts.sha3_height % consensus.DifficultyAdjustmentInterval() != 0)
+                throw std::runtime_error("Regtest SHA3 height must be a positive retarget boundary");
+            consensus.SHA3Height = *opts.sha3_height;
+            // Explicit regtest-only override keeps artificial forks mineable.
+            consensus.nBitsSHA3Height = UintToArith256(consensus.powLimit).GetCompact();
+        }
+        if (opts.bc3_height) {
+            if (*opts.bc3_height <= 0)
+                throw std::runtime_error("Regtest BC3 height must be positive");
+            consensus.BC3Height = *opts.bc3_height;
+        }
+
         consensus.fPowAllowMinDifficultyBlocks = true;
         consensus.enforce_BIP94 = opts.enforce_bip94;
         consensus.fPowNoRetargeting = true;
-        consensus.nRuleChangeActivationThreshold = 108; // 75% for testchains
-        consensus.nMinerConfirmationWindow = 144; // Faster than normal for regtest (144 instead of 2016)
+        if (opts.bc3_asert_test || opts.bc3_retarget_test) {
+            // Explicit real-ASERT profile. Easy targets keep integration tests
+            // practical while a below-limit reset exposes both adjustments.
+            // bc3_retarget_test is the compatibility alias for this profile.
+            consensus.test_initial_nbits = 0x207fffff;
+            consensus.nBitsSHA3Height = consensus.test_initial_nbits;
+            consensus.nBitsBC3Height = 0x2070ffff;
+            consensus.fPowAllowMinDifficultyBlocks = false;
+            consensus.fPowNoRetargeting = false;
+        }
+        consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].threshold = 108;
+        consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].period = 144;
 
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].bit = 28;
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].nStartTime = 0;
@@ -759,10 +591,10 @@ public:
         // Deployment of Taproot (BIPs 340-342)
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].bit = 2;
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nStartTime = Consensus::BIP9Deployment::ALWAYS_ACTIVE;
-        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nTimeout   = Consensus::BIP9Deployment::NO_TIMEOUT;
+        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].nTimeout = Consensus::BIP9Deployment::NO_TIMEOUT;
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].min_activation_height = 0; // No activation delay
         consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].threshold = 108; // 75%
-        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].period    = 144;
+        consensus.vDeployments[Consensus::DEPLOYMENT_TAPROOT].period = 144;
 
         consensus.nMinimumChainWork = uint256{};
         consensus.defaultAssumeValid = uint256{};
@@ -802,19 +634,11 @@ public:
             consensus.vDeployments[deployment_pos].min_activation_height = version_bits_params.min_activation_height;
         }
 
-        /*
-         * 000000004978cc1c47ca1c84eb26c3797691e8a3a5699736ddb57b04e8f947e5
-         * 2363255594
-         * 1777261000
-         * 8e1df52fddd25c460304ff8ea7bcb570850bf0b0c027eecf8ebf8ab17d3e93b1
-         */
-
         genesis = CreateGenesisBlock(1777261000,
                                      2363255594,
                                      0x1d00ffff,
                                      1,
                                      50 * COIN);
-        // MineGenesisBlock(genesis, "REGTEST");
         consensus.hashGenesisBlock = genesis.GetSHA256dHash();
         assert(consensus.hashGenesisBlock == uint256{"000000004978cc1c47ca1c84eb26c3797691e8a3a5699736ddb57b04e8f947e5"});
         assert(genesis.hashMerkleRoot == uint256{"8e1df52fddd25c460304ff8ea7bcb570850bf0b0c027eecf8ebf8ab17d3e93b1"});
@@ -835,9 +659,9 @@ public:
         m_assumeutxo_data = {};
 
         chainTxData = ChainTxData{
-            0,
-            0,
-            0
+            .nTime = 0,
+            .tx_count = 0,
+            .dTxRate = 0.001, // Keep progress estimation testable on regtest.
         };
 
         base58Prefixes[PUBKEY_ADDRESS] = std::vector<unsigned char>(1,111);
@@ -847,6 +671,12 @@ public:
         base58Prefixes[EXT_SECRET_KEY] = {0x04, 0x35, 0x83, 0x94};
 
         bech32_hrp = "bcrt";
+
+        // ASERT-safe commitment bound; see doc/bc3/asert-headersync.md.
+        m_headers_sync_params = HeadersSyncParams{
+            .commitment_period = 125,
+            .redownload_buffer_size = 7017,
+        };
     }
 };
 

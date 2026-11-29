@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2021-2022 The BitcoinIII Core developers
+# Copyright (c) 2021-present The Bitcoin Core developers
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
@@ -7,10 +7,10 @@ import sys
 import ctypes
 from bcc import BPF, USDT
 
-"""Example logging BitcoinIII Core utxo set cache flushes utilizing
+"""Example logging Bitcoin Core utxo set cache flushes utilizing
     the utxocache:flush tracepoint."""
 
-# USAGE:  ./contrib/tracing/log_utxocache_flush.py path/to/bitcoinIIId
+# USAGE:  ./contrib/tracing/log_utxocache_flush.py <pid of bitcoind>
 
 # BCC: The C program to be compiled to an eBPF program (by BCC) and loaded into
 # a sandboxed Linux kernel VM.
@@ -45,7 +45,8 @@ FLUSH_MODES = [
     'NONE',
     'IF_NEEDED',
     'PERIODIC',
-    'ALWAYS'
+    'FORCE_FLUSH',
+    'FORCE_SYNC',
 ]
 
 
@@ -61,7 +62,7 @@ class Data(ctypes.Structure):
 
 
 def print_event(event):
-    print("%-15d %-10s %-15d %-15s %-8s" % (
+    print("%-15d %-12s %-15d %-15s %-8s" % (
         event.duration,
         FLUSH_MODES[event.mode],
         event.coins_count,
@@ -71,14 +72,14 @@ def print_event(event):
 
 
 def main(pid):
-    print(f"Hooking into bitcoinIIId with pid {pid}")
-    bitcoinIIId_with_usdts = USDT(pid=int(pid))
+    print(f"Hooking into bitcoind with pid {pid}")
+    bitcoind_with_usdts = USDT(pid=int(pid))
 
     # attaching the trace functions defined in the BPF program
     # to the tracepoints
-    bitcoinIIId_with_usdts.enable_probe(
+    bitcoind_with_usdts.enable_probe(
         probe="flush", fn_name="trace_flush")
-    b = BPF(text=program, usdt_contexts=[bitcoinIIId_with_usdts])
+    b = BPF(text=program, usdt_contexts=[bitcoind_with_usdts])
 
     def handle_flush(_, data, size):
         """ Coins Flush handler.
@@ -88,7 +89,7 @@ def main(pid):
 
     b["flush"].open_perf_buffer(handle_flush)
     print("Logging utxocache flushes. Ctrl-C to end...")
-    print("%-15s %-10s %-15s %-15s %-8s" % ("Duration (µs)", "Mode",
+    print("%-15s %-12s %-15s %-15s %-8s" % ("Duration (µs)", "Mode",
                                             "Coins Count", "Memory Usage",
                                             "Flush for Prune"))
 
@@ -101,7 +102,7 @@ def main(pid):
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        print("USAGE: ", sys.argv[0], "<pid of bitcoinIIId>")
+        print("USAGE: ", sys.argv[0], "<pid of bitcoind>")
         exit(1)
 
     pid = sys.argv[1]

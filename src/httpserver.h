@@ -1,9 +1,9 @@
-// Copyright (c) 2015-2022 The BitcoinIII Core developers
+// Copyright (c) 2015-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_HTTPSERVER_H
-#define BITCOINIII_HTTPSERVER_H
+#ifndef BITCOIN_HTTPSERVER_H
+#define BITCOIN_HTTPSERVER_H
 
 #include <functional>
 #include <optional>
@@ -159,15 +159,6 @@ public:
  */
 std::optional<std::string> GetQueryParameterFromUri(const char* uri, const std::string& key);
 
-/** Event handler closure.
- */
-class HTTPClosure
-{
-public:
-    virtual void operator()() = 0;
-    virtual ~HTTPClosure() = default;
-};
-
 /** Event class. This can be used either as a cross-thread trigger or as a timer.
  */
 class HTTPEvent
@@ -191,4 +182,4 @@ private:
     struct event* ev;
 };
 
-#endif // BITCOINIII_HTTPSERVER_H
+#endif // BITCOIN_HTTPSERVER_H

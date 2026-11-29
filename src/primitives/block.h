@@ -1,19 +1,20 @@
 // Copyright (c) 2009-2010 Satoshi Nakamoto
-// Copyright (c) 2009-2022 The BitcoinIII Core developers
+// Copyright (c) 2009-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_PRIMITIVES_BLOCK_H
-#define BITCOINIII_PRIMITIVES_BLOCK_H
+#ifndef BITCOIN_PRIMITIVES_BLOCK_H
+#define BITCOIN_PRIMITIVES_BLOCK_H
 
 #include <primitives/transaction.h>
 #include <serialize.h>
 #include <uint256.h>
 #include <util/time.h>
 
-#ifndef SHA3_VBIT
-#define SHA3_VBIT 0x00001000
-#endif
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
 
 /** Nodes collect new transactions into a block, hash them into a hash tree,
  * and scan through nonce values to make the block's hash satisfy proof-of-work
@@ -55,7 +56,8 @@ public:
         return (nBits == 0);
     }
 
-    uint256 GetHash() const; // version-bit-dependent hash algorithm (SHA-256d if height < fork_height, SHA3-256t if height >= fork_height)
+    // Bit 11 takes precedence over bit 12. Both bits remain in the preimage.
+    uint256 GetHash() const;
     uint256 GetSHA256dHash() const;
     uint256 GetSHA3_256dHash() const;
 
@@ -107,18 +109,6 @@ public:
         m_checked_merkle_root = false;
     }
 
-    CBlockHeader GetBlockHeader() const
-    {
-        CBlockHeader block;
-        block.nVersion       = nVersion;
-        block.hashPrevBlock  = hashPrevBlock;
-        block.hashMerkleRoot = hashMerkleRoot;
-        block.nTime          = nTime;
-        block.nBits          = nBits;
-        block.nNonce         = nNonce;
-        return block;
-    }
-
     std::string ToString() const;
 };
 
@@ -161,4 +151,4 @@ struct CBlockLocator
     }
 };
 
-#endif // BITCOINIII_PRIMITIVES_BLOCK_H
+#endif // BITCOIN_PRIMITIVES_BLOCK_H

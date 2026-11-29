@@ -1,9 +1,9 @@
-// Copyright (c) 2022 The BitcoinIII Core developers
+// Copyright (c) 2022-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_NODE_TXRECONCILIATION_H
-#define BITCOINIII_NODE_TXRECONCILIATION_H
+#ifndef BITCOIN_NODE_TXRECONCILIATION_H
+#define BITCOIN_NODE_TXRECONCILIATION_H
 
 #include <net.h>
 #include <sync.h>
@@ -86,4 +86,4 @@ public:
     bool IsPeerRegistered(NodeId peer_id) const;
 };
 
-#endif // BITCOINIII_NODE_TXRECONCILIATION_H
+#endif // BITCOIN_NODE_TXRECONCILIATION_H

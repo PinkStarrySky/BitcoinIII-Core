@@ -1,9 +1,9 @@
-// Copyright (c) 2024-present The BitcoinIII Core developers
+// Copyright (c) 2024-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_UTIL_TASK_RUNNER_H
-#define BITCOINIII_UTIL_TASK_RUNNER_H
+#ifndef BITCOIN_UTIL_TASK_RUNNER_H
+#define BITCOIN_UTIL_TASK_RUNNER_H
 
 #include <cstddef>
 #include <functional>
@@ -49,4 +49,4 @@ public:
 
 } // namespace util
 
-#endif // BITCOINIII_UTIL_TASK_RUNNER_H
+#endif // BITCOIN_UTIL_TASK_RUNNER_H

@@ -1,9 +1,9 @@
-// Copyright (c) 2019-2021 The BitcoinIII Core developers
+// Copyright (c) 2019-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_TEST_UTIL_MINING_H
-#define BITCOINIII_TEST_UTIL_MINING_H
+#ifndef BITCOIN_TEST_UTIL_MINING_H
+#define BITCOIN_TEST_UTIL_MINING_H
 
 #include <node/miner.h>
 
@@ -32,6 +32,11 @@ COutPoint MineBlock(const node::NodeContext&,
  **/
 COutPoint MineBlock(const node::NodeContext&, std::shared_ptr<CBlock>& block);
 
+/**
+ * Returns the generated coin (or Null if the block was invalid).
+ */
+COutPoint ProcessBlock(const node::NodeContext&, const std::shared_ptr<CBlock>& block);
+
 /** Prepare a block to be mined */
 std::shared_ptr<CBlock> PrepareBlock(const node::NodeContext&);
 std::shared_ptr<CBlock> PrepareBlock(const node::NodeContext& node,
@@ -40,4 +45,4 @@ std::shared_ptr<CBlock> PrepareBlock(const node::NodeContext& node,
 /** RPC-like helper function, returns the generated coin */
 COutPoint generatetoaddress(const node::NodeContext&, const std::string& address);
 
-#endif // BITCOINIII_TEST_UTIL_MINING_H
+#endif // BITCOIN_TEST_UTIL_MINING_H

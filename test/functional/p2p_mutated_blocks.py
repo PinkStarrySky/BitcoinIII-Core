@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) The BitcoinIII Core developers
+# Copyright (c) The Bitcoin Core developers
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
@@ -16,7 +16,7 @@ from test_framework.messages import (
     msg_blocktxn,
     HeaderAndShortIDs,
 )
-from test_framework.test_framework import BitcoinIIITestFramework
+from test_framework.test_framework import BitcoinTestFramework
 from test_framework.blocktools import (
     COINBASE_MATURITY,
     create_block,
@@ -27,7 +27,7 @@ from test_framework.util import assert_equal
 from test_framework.wallet import MiniWallet
 import copy
 
-class MutatedBlocksTest(BitcoinIIITestFramework):
+class MutatedBlocksTest(BitcoinTestFramework):
     def set_test_params(self):
         self.setup_clean_chain = True
         self.num_nodes = 1
@@ -60,7 +60,7 @@ class MutatedBlocksTest(BitcoinIIITestFramework):
         # Announce the new block via a compact block through the honest relayer
         cmpctblock = HeaderAndShortIDs()
         cmpctblock.initialize_from_block(block, use_witness=True)
-        honest_relayer.send_message(msg_cmpctblock(cmpctblock.to_p2p()))
+        honest_relayer.send_without_ping(msg_cmpctblock(cmpctblock.to_p2p()))
 
         # Wait for a `getblocktxn` that attempts to fetch the self-transfer
         def self_transfer_requested():
@@ -68,7 +68,7 @@ class MutatedBlocksTest(BitcoinIIITestFramework):
                 return False
 
             get_block_txn = honest_relayer.last_message['getblocktxn']
-            return get_block_txn.block_txn_request.blockhash == block.sha256 and \
+            return get_block_txn.block_txn_request.blockhash == block.hash_int and \
                    get_block_txn.block_txn_request.indexes == [1]
         honest_relayer.wait_until(self_transfer_requested, timeout=5)
 
@@ -80,9 +80,9 @@ class MutatedBlocksTest(BitcoinIIITestFramework):
         # Attempt to clear the honest relayer's download request by sending the
         # mutated block (as the attacker).
         with self.nodes[0].assert_debug_log(expected_msgs=["Block mutated: bad-txnmrklroot, hashMerkleRoot mismatch"]):
-            attacker.send_message(msg_block(mutated_block))
-        # Attacker should get disconnected for sending a mutated block
-        attacker.wait_for_disconnect(timeout=5)
+            attacker.send_without_ping(msg_block(mutated_block))
+            # Attacker should get disconnected for sending a mutated block
+            attacker.wait_for_disconnect(timeout=5)
 
         # Block at height 101 should *still* be the only block in-flight from
         # peer 0
@@ -93,9 +93,9 @@ class MutatedBlocksTest(BitcoinIIITestFramework):
         # The honest relayer should be able to complete relaying the block by
         # sending the blocktxn that was requested.
         block_txn = msg_blocktxn()
-        block_txn.block_transactions = BlockTransactions(blockhash=block.sha256, transactions=[tx])
+        block_txn.block_transactions = BlockTransactions(blockhash=block.hash_int, transactions=[tx])
         honest_relayer.send_and_ping(block_txn)
-        assert_equal(self.nodes[0].getbestblockhash(), block.hash)
+        assert_equal(self.nodes[0].getbestblockhash(), block.hash_hex)
 
         # Check that unexpected-witness mutation check doesn't trigger on a header that doesn't connect to anything
         assert_equal(len(self.nodes[0].getpeerinfo()), 1)
@@ -107,8 +107,8 @@ class MutatedBlocksTest(BitcoinIIITestFramework):
         # Check that non-connecting block causes disconnect
         assert_equal(len(self.nodes[0].getpeerinfo()), 2)
         with self.nodes[0].assert_debug_log(expected_msgs=["AcceptBlock FAILED (prev-blk-not-found)"]):
-            attacker.send_message(msg_block(block_missing_prev))
-        attacker.wait_for_disconnect(timeout=5)
+            attacker.send_without_ping(msg_block(block_missing_prev))
+            attacker.wait_for_disconnect(timeout=5)
 
 
 if __name__ == '__main__':

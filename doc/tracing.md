@@ -1,6 +1,6 @@
-# User-space, Statically Defined Tracing (USDT) for BitcoinIII Core
+# User-space, Statically Defined Tracing (USDT) for Bitcoin Core
 
-BitcoinIII Core includes statically defined tracepoints to allow for more
+Bitcoin Core includes statically defined tracepoints to allow for more
 observability during development, debugging, code review, and production usage.
 These tracepoints make it possible to keep track of custom statistics and
 enable detailed monitoring of otherwise hidden internals. They have
@@ -11,7 +11,7 @@ eBPF and USDT Overview
 ======================
 
                 ┌──────────────────┐            ┌──────────────┐
-                │ tracing script   │            │ bitcoinIIId     │
+                │ tracing script   │            │ bitcoind     │
                 │==================│      2.    │==============│
                 │  eBPF  │ tracing │      hooks │              │
                 │  code  │ logic   │      into┌─┤►tracepoint 1─┼───┐ 3.
@@ -45,7 +45,7 @@ The two main eBPF front-ends with support for USDT are [bpftrace] and
 `bpftrace` is preferred for one-liners and shorter scripts. Examples for both can
 be found in [contrib/tracing].
 
-[bpftrace]: https://github.com/iovisor/bpftrace
+[bpftrace]: https://github.com/bpftrace/bpftrace
 [BPF Compiler Collection (BCC)]: https://github.com/iovisor/bcc
 [contrib/tracing]: ../contrib/tracing/
 
@@ -171,7 +171,7 @@ Arguments passed:
 
 The following tracepoints cover the in-memory UTXO cache. UTXOs are, for example,
 added to and removed (spent) from the cache when we connect a new block.
-**Note**: BitcoinIII Core uses temporary clones of the _main_ UTXO cache
+**Note**: Bitcoin Core uses temporary clones of the _main_ UTXO cache
 (`chainstate.CoinsTip()`). For example, the RPCs `generateblock` and
 `getblocktemplate` call `TestBlockValidity()`, which applies the UTXO set
 changes to a temporary cache. Similarly, mempool consistency checks, which are
@@ -185,8 +185,8 @@ Is called *after* the in-memory UTXO cache is flushed.
 
 Arguments passed:
 1. Time it took to flush the cache microseconds as `int64`
-2. Flush state mode as `uint32`. It's an enumerator class with values `0`
-   (`NONE`), `1` (`IF_NEEDED`), `2` (`PERIODIC`), `3` (`ALWAYS`)
+2. Flush state mode as `uint32`. It's an enumerator class with values
+   `0` (`NONE`), `1` (`IF_NEEDED`), `2` (`PERIODIC`), `3` (`FORCE_FLUSH`), `4` (`FORCE_SYNC`)
 3. Cache size (number of coins) before the flush as `uint64`
 4. Cache memory usage in bytes as `uint64`
 5. If pruning caused the flush as `bool`
@@ -323,7 +323,7 @@ Arguments passed:
 1. Transaction ID (hash) as `pointer to unsigned chars` (i.e. 32 bytes in little-endian)
 2. Reject reason as `pointer to C-style String` (max. length 118 characters)
 
-## Adding tracepoints to BitcoinIII Core
+## Adding tracepoints to Bitcoin Core
 
 Use the `TRACEPOINT` macro to add a new tracepoint. If not yet included, include
 `util/trace.h` (defines the tracepoint macros) with `#include <util/trace.h>`.
@@ -368,7 +368,7 @@ serialization of data structures is probably fine, a `sleep(10s)` not.
 TRACEPOINT_SEMAPHORE(example, gated_expensive_argument);
 …
 if (TRACEPOINT_ACTIVE(example, gated_expensive_argument)) {
-    expensive_argument = expensive_calulation();
+    expensive_argument = expensive_calculation();
     TRACEPOINT(example, gated_expensive_argument, expensive_argument);
 }
 ```
@@ -422,31 +422,31 @@ maximum expected string size if known.
 
 ## Listing available tracepoints
 
-Multiple tools can list the available tracepoints in a `bitcoinIIId` binary with
+Multiple tools can list the available tracepoints in a `bitcoind` binary with
 USDT support.
 
 ### GDB - GNU Project Debugger
 
-To list probes in BitcoinIII Core, use `info probes` in `gdb`:
+To list probes in Bitcoin Core, use `info probes` in `gdb`:
 
 ```
-$ gdb ./build/bin/bitcoinIIId
+$ gdb ./build/bin/bitcoind
 …
 (gdb) info probes
 Type Provider   Name             Where              Semaphore Object
-stap net        inbound_message  0x000000000014419e 0x0000000000d29bd2 /build/bin/bitcoinIIId
-stap net        outbound_message 0x0000000000107c05 0x0000000000d29bd0 /build/bin/bitcoinIIId
-stap validation block_connected  0x00000000002fb10c 0x0000000000d29bd8 /build/bin/bitcoinIIId
+stap net        inbound_message  0x000000000014419e 0x0000000000d29bd2 /build/bin/bitcoind
+stap net        outbound_message 0x0000000000107c05 0x0000000000d29bd0 /build/bin/bitcoind
+stap validation block_connected  0x00000000002fb10c 0x0000000000d29bd8 /build/bin/bitcoind
 …
 ```
 
 ### With `readelf`
 
-The `readelf` tool can be used to display the USDT tracepoints in BitcoinIII Core.
+The `readelf` tool can be used to display the USDT tracepoints in Bitcoin Core.
 Look for the notes with the description `NT_STAPSDT`.
 
 ```
-$ readelf -n ./build/bin/bitcoinIIId | grep NT_STAPSDT -A 4 -B 2
+$ readelf -n ./build/bin/bitcoind | grep NT_STAPSDT -A 4 -B 2
 Displaying notes found in: .note.stapsdt
   Owner                 Data size	Description
   stapsdt              0x0000005d	NT_STAPSDT (SystemTap probe descriptors)
@@ -470,7 +470,7 @@ between distributions. For example, on
 [ubuntu binary]: https://github.com/iovisor/bcc/blob/master/INSTALL.md#ubuntu---binary
 
 ```
-$ tplist -l ./build/bin/bitcoinIIId -v
+$ tplist -l ./build/bin/bitcoind -v
 b'net':b'outbound_message' [sema 0xd29bd0]
   1 location(s)
   6 argument(s)

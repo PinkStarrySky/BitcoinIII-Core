@@ -1,9 +1,9 @@
 # bash programmable completion for bitcoinIIId(1) and bitcoinIII-qt(1)
-# Copyright (c) 2012-2022 The BitcoinIII Core developers
+# Copyright (c) 2012-present The Bitcoin Core developers
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-_bitcoinIIId() {
+_bitcoind() {
     local cur prev words=() cword
     local bitcoinIIId
 
@@ -45,7 +45,7 @@ _bitcoinIIId() {
             ;;
     esac
 } &&
-complete -F _bitcoinIIId bitcoinIIId bitcoinIII-qt
+complete -F _bitcoind bitcoinIIId bitcoinIII-qt
 
 # Local variables:
 # mode: shell-script

@@ -1,9 +1,9 @@
-// Copyright (c) 2019-2022 The BitcoinIII Core developers
+// Copyright (c) 2019-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_UTIL_MACROS_H
-#define BITCOINIII_UTIL_MACROS_H
+#ifndef BITCOIN_UTIL_MACROS_H
+#define BITCOIN_UTIL_MACROS_H
 
 #define PASTE(x, y) x ## y
 #define PASTE2(x, y) PASTE(x, y)
@@ -17,4 +17,4 @@
 #define STRINGIZE(X) DO_STRINGIZE(X)
 #define DO_STRINGIZE(X) #X
 
-#endif // BITCOINIII_UTIL_MACROS_H
+#endif // BITCOIN_UTIL_MACROS_H

@@ -1,9 +1,9 @@
-// Copyright (c) 2011-2022 The BitcoinIII Core developers
+// Copyright (c) 2011-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_QT_SENDCOINSENTRY_H
-#define BITCOINIII_QT_SENDCOINSENTRY_H
+#ifndef BITCOIN_QT_SENDCOINSENTRY_H
+#define BITCOIN_QT_SENDCOINSENTRY_H
 
 #include <qt/sendcoinsrecipient.h>
 
@@ -21,7 +21,7 @@ namespace Ui {
 }
 
 /**
- * A single entry in the dialog for sending bitcoinIIIs.
+ * A single entry in the dialog for sending bitcoins.
  */
 class SendCoinsEntry : public QWidget
 {
@@ -79,4 +79,4 @@ private:
     bool updateLabel(const QString &address);
 };
 
-#endif // BITCOINIII_QT_SENDCOINSENTRY_H
+#endif // BITCOIN_QT_SENDCOINSENTRY_H

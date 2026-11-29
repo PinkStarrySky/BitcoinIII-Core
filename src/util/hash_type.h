@@ -1,9 +1,9 @@
-// Copyright (c) 2020-2021 The BitcoinIII Core developers
+// Copyright (c) 2020-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_UTIL_HASH_TYPE_H
-#define BITCOINIII_UTIL_HASH_TYPE_H
+#ifndef BITCOIN_UTIL_HASH_TYPE_H
+#define BITCOIN_UTIL_HASH_TYPE_H
 
 template <typename HashType>
 class BaseHash
@@ -50,11 +50,6 @@ public:
         return m_hash == other.m_hash;
     }
 
-    bool operator!=(const BaseHash<HashType>& other) const noexcept
-    {
-        return !(m_hash == other.m_hash);
-    }
-
     bool operator<(const BaseHash<HashType>& other) const noexcept
     {
         return m_hash < other.m_hash;
@@ -69,4 +64,4 @@ public:
     const unsigned char* data() const { return m_hash.data(); }
 };
 
-#endif // BITCOINIII_UTIL_HASH_TYPE_H
+#endif // BITCOIN_UTIL_HASH_TYPE_H

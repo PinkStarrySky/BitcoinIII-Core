@@ -1,9 +1,9 @@
-// Copyright (c) 2018-2022 The BitcoinIII Core developers
+// Copyright (c) 2018-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_QT_TEST_UTIL_H
-#define BITCOINIII_QT_TEST_UTIL_H
+#ifndef BITCOIN_QT_TEST_UTIL_H
+#define BITCOIN_QT_TEST_UTIL_H
 
 #include <chrono>
 
@@ -21,4 +21,4 @@ QT_END_NAMESPACE
  */
 void ConfirmMessage(QString* text, std::chrono::milliseconds msec);
 
-#endif // BITCOINIII_QT_TEST_UTIL_H
+#endif // BITCOIN_QT_TEST_UTIL_H

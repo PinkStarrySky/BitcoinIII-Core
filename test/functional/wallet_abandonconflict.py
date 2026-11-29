@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2014-2022 The BitcoinIII Core developers
+# Copyright (c) 2014-present The Bitcoin Core developers
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 """Test the abandontransaction RPC.
@@ -13,17 +13,14 @@
 from decimal import Decimal
 
 from test_framework.blocktools import COINBASE_MATURITY
-from test_framework.test_framework import BitcoinIIITestFramework
+from test_framework.test_framework import BitcoinTestFramework
 from test_framework.util import (
     assert_equal,
     assert_raises_rpc_error,
 )
 
 
-class AbandonConflictTest(BitcoinIIITestFramework):
-    def add_options(self, parser):
-        self.add_wallet_options(parser)
-
+class AbandonConflictTest(BitcoinTestFramework):
     def set_test_params(self):
         self.num_nodes = 2
         self.extra_args = [["-minrelaytxfee=0.00001"], []]
@@ -89,11 +86,11 @@ class AbandonConflictTest(BitcoinIIITestFramework):
         outputs = {}
         outputs[alice.getnewaddress()] = Decimal("24.9996")
         signed2 = alice.signrawtransactionwithwallet(alice.createrawtransaction(inputs, outputs))
-        txABC3 = self.nodes[0].sendrawtransaction(signed2["hex"])
+        txABC2 = self.nodes[0].sendrawtransaction(signed2["hex"])
 
-        # Create a child tx spending ABC3
+        # Create a child tx spending ABC2
         signed3_change = Decimal("24.999")
-        inputs = [{"txid": txABC3, "vout": 0}]
+        inputs = [{"txid": txABC2, "vout": 0}]
         outputs = {alice.getnewaddress(): signed3_change}
         signed3 = alice.signrawtransactionwithwallet(alice.createrawtransaction(inputs, outputs))
         # note tx is never directly referenced, only abandoned as a child of the above
@@ -123,7 +120,7 @@ class AbandonConflictTest(BitcoinIIITestFramework):
         balances = alice.getbalances()['mine']
         assert_equal(balances['untrusted_pending'] + balances['trusted'], newbalance)
         # Also shouldn't show up in listunspent
-        assert not txABC3 in [utxo["txid"] for utxo in alice.listunspent(0)]
+        assert txABC2 not in [utxo["txid"] for utxo in alice.listunspent(0)]
         balance = newbalance
 
         # Abandon original transaction and verify inputs are available again

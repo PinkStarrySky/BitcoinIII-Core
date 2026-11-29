@@ -1,8 +1,8 @@
-// Copyright (c) 2022 The BitcoinIII Core developers
+// Copyright (c) 2022-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
-#ifndef BITCOINIII_KERNEL_MEMPOOL_OPTIONS_H
-#define BITCOINIII_KERNEL_MEMPOOL_OPTIONS_H
+#ifndef BITCOIN_KERNEL_MEMPOOL_OPTIONS_H
+#define BITCOIN_KERNEL_MEMPOOL_OPTIONS_H
 
 #include <kernel/mempool_limits.h>
 
@@ -60,4 +60,4 @@ struct MemPoolOptions {
 };
 } // namespace kernel
 
-#endif // BITCOINIII_KERNEL_MEMPOOL_OPTIONS_H
+#endif // BITCOIN_KERNEL_MEMPOOL_OPTIONS_H

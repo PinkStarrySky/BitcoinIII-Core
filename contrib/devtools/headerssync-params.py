@@ -3,22 +3,33 @@
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-"""Script to find the optimal parameters for the headerssync module through simulation."""
+"""Headersync simulation and conservative ASERT-independent security bounds.
 
-from math import log, exp, sqrt
+The simulator's historical minimum-chainwork height is a memory estimate only.
+ASERT does not preserve the legacy epoch bound on difficulty transitions, so no
+minimum attack-chain length is inferred from that height. BC3's selected network
+parameters are checked by test/util/check_bc3_presync.py, including a separate
+bound which charges every submitted header as an independent forgery attempt.
+"""
+
 from datetime import datetime, timedelta
+from math import log, exp, sqrt
 import random
 
 # Parameters:
 
 # Aim for still working fine at some point in the future. [datetime]
-TIME = datetime(2027, 10, 6)
+TIME = datetime(2028, 10, 10)
 
 # Expected block interval. [timedelta]
 BLOCK_INTERVAL = timedelta(seconds=600)
 
 # The number of headers corresponding to the minchainwork parameter. [headers]
-MINCHAINWORK_HEADERS = 886157
+MINCHAINWORK_HEADERS = 56950
+
+# Conservative lower bound on attack input length. In particular, DO NOT use
+# MINCHAINWORK_HEADERS here: an ASERT chain need not have that historical length.
+MIN_ATTACK_HEADERS = 1
 
 # Combined processing bandwidth from all attackers to one victim. [bit/s]
 # 6 Gbit/s is approximately the speed at which a single thread of a Ryzen 5950X CPU thread can hash
@@ -73,9 +84,9 @@ ASSUME_CONVEX = True
 #
 #    - When downloading a (likely honest) chain that reaches the chainwork threshold after {n}
 #      blocks, and then redownloads them, we will consume per-peer memory that is sufficient to
-#      store {n/period} commitment bits and {bufsize} headers. We only consider attackers without
-#      sufficient hashpower (as otherwise they are from a PoW perspective not attackers), which
-#      means {n} is restricted to the honest chain's length before reaching minchainwork.
+#      store {n/period} commitment bits and {bufsize} headers plus their locally calculated
+#      BC3 digests. The historical honest-chain length is only a typical-memory estimate; it is
+#      not a lower bound on the input length or cost of an attack under ASERT.
 #
 #    - When downloading a (likely false) chain of {n} headers that never reaches the chainwork
 #      threshold, we will consume per-peer memory that is sufficient to store {n/period}
@@ -108,6 +119,10 @@ ASSUME_CONVEX = True
 # Headers in the redownload buffer are stored without prevhash. [bits]
 COMPACT_HEADER_SIZE = 48 * 8
 
+# BC3's locally computed digest memo stores the complete 80-byte header and its
+# 32-byte digest. This is additional to CompressedHeader and the shared cache.
+MEMO_ENTRY_SIZE = 112 * 8
+
 # How many bits a header uses in P2P protocol. [bits]
 NET_HEADER_SIZE = 81 * 8
 
@@ -132,11 +147,24 @@ NET_HEADERRATE = ATTACK_BANDWIDTH / NET_HEADER_SIZE
 LIMIT_FRACTION = LIMIT_HEADERRATE / NET_HEADERRATE
 
 # How many headers we permit attackers to cause being accepted per attack. [headers/attack]
-ATTACK_HEADERS = LIMIT_FRACTION * MINCHAINWORK_HEADERS
+ATTACK_HEADERS = LIMIT_FRACTION * MIN_ATTACK_HEADERS
+
+
+def conservative_header_rate(period, bufsize):
+    """Bound forged permanent headers/second without any PoW or chain-length credit.
+
+    A changed header changes every descendant digest. Before releasing it, at
+    least floor(bufsize / period) descendant commitments must match the fresh
+    secret salted bits. This even grants knowledge of the commitment alignment.
+    Every network header is charged as another independent attempt. Reaching
+    minimum chainwork on the replacement branch instead is work-backed storage,
+    and is deliberately outside the low-work forgery bound.
+    """
+    return NET_HEADERRATE * 2.0 ** -(bufsize // period)
 
 
 def find_max_headers(when):
-    """Compute the maximum number of headers a valid BitcoinIII chain can have at given time."""
+    """Compute the maximum number of headers a valid Bitcoin chain can have at given time."""
     # When exploiting the timewarp attack, this can be up to 6 per second since genesis.
     return 6 * ((when - GENESIS_TIME) // timedelta(seconds=1))
 
@@ -220,7 +248,7 @@ def memory_usage(period, bufsize, when):
     # Per-peer memory usage for a timewarp chain that never meets minchainwork
     mem_timewarp = find_max_headers(when) // period
     # Per-peer memory usage for being fed the main chain
-    mem_mainchain = (MINCHAINWORK_HEADERS // period) + bufsize * COMPACT_HEADER_SIZE
+    mem_mainchain = (MINCHAINWORK_HEADERS // period) + bufsize * (COMPACT_HEADER_SIZE + MEMO_ENTRY_SIZE)
     # Maximum per-peer memory usage
     max_mem = max(mem_timewarp, mem_mainchain)
 
@@ -249,7 +277,7 @@ def find_bufsize(period, attack_headers, when, max_mem=None, min_bufsize=1):
         # Otherwise, verify that the maximal buffer size that permits a mainchain sync with less
         # than max_mem memory is sufficient to get the attack rate below attack_headers. If not,
         # also give up.
-        max_buf = (max_mem - (MINCHAINWORK_HEADERS // period)) // COMPACT_HEADER_SIZE
+        max_buf = (max_mem - (MINCHAINWORK_HEADERS // period)) // (COMPACT_HEADER_SIZE + MEMO_ENTRY_SIZE)
         if max_buf < min_bufsize:
             return None
         if attack_rate(period, max_buf, attack_headers)[0] >= attack_headers:
@@ -273,7 +301,7 @@ def optimize(when):
 
     # When period*bufsize = memory_scale, the per-peer memory for a mainchain sync and a maximally
     # long low-difficulty header sync are equal.
-    memory_scale = (find_max_headers(when) - MINCHAINWORK_HEADERS) / COMPACT_HEADER_SIZE
+    memory_scale = (find_max_headers(when) - MINCHAINWORK_HEADERS) / (COMPACT_HEADER_SIZE + MEMO_ENTRY_SIZE)
     # Compute approximation for {bufsize/period}, using a formula for a simplified problem.
     approx_ratio = lambert_w(log(4) * memory_scale / ATTACK_HEADERS**2) / log(4)
     # Use those for a first attempt.
@@ -334,24 +362,27 @@ def analyze(when):
     # Compute accurate statistics for the best found configuration.
     _, mem_mainchain, mem_timewarp = memory_usage(period, bufsize, when)
     headers_per_attack, _ = attack_rate(period, bufsize)
-    attack_volume = NET_HEADER_SIZE * MINCHAINWORK_HEADERS
+    attack_volume = NET_HEADER_SIZE * MIN_ATTACK_HEADERS
     # And report them.
     print()
-    print("Optimal configuration:")
+    print(f"Given current min chainwork headers of {MINCHAINWORK_HEADERS}, the optimal parameters for low")
+    print(f"memory usage on mainchain for release until {TIME:%Y-%m-%d} is:")
     print()
-    print("//! Store one header commitment per HEADER_COMMITMENT_PERIOD blocks.")
-    print(f"constexpr size_t HEADER_COMMITMENT_PERIOD{{{period}}};")
-    print()
-    print("//! Only feed headers to validation once this many headers on top have been")
-    print("//! received and validated against commitments.")
-    print(f"constexpr size_t REDOWNLOAD_BUFFER_SIZE{{{bufsize}}};"
+    print(f"        // Generated by headerssync-params.py on {datetime.today():%Y-%m-%d}.")
+    print( "        m_headers_sync_params = HeadersSyncParams{")
+    print(f"            .commitment_period = {period},")
+    print(f"            .redownload_buffer_size = {bufsize},"
           f" // {bufsize}/{period} = ~{bufsize/period:.1f} commitments")
+    print( "        };")
     print()
     print("Properties:")
     print(f"- Per-peer memory for mainchain sync: {mem_mainchain / 8192:.3f} KiB")
     print(f"- Per-peer memory for timewarp attack: {mem_timewarp / 8192:.3f} KiB")
     print(f"- Attack rate: {1/headers_per_attack:.1f} attacks for 1 header of memory growth")
     print(f"  (where each attack costs {attack_volume / 8388608:.3f} MiB bandwidth)")
+    print(f"- Independent conservative forged-header rate: {conservative_header_rate(period, bufsize):.6g}/s")
+    print("- Memory estimates exclude batch buffers, vector capacity, allocator overhead and shared hash cache.")
 
 
-analyze(TIME)
+if __name__ == "__main__":
+    analyze(TIME)

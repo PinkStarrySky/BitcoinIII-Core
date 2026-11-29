@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2017-2022 The BitcoinIII Core developers
+# Copyright (c) 2017-present The Bitcoin Core developers
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 """Test message sending before handshake completion.
@@ -23,7 +23,7 @@ from test_framework.p2p import (
     P2P_SERVICES,
     P2P_VERSION_RELAY,
 )
-from test_framework.test_framework import BitcoinIIITestFramework
+from test_framework.test_framework import BitcoinTestFramework
 from test_framework.util import (
     assert_equal,
     assert_greater_than_or_equal,
@@ -84,8 +84,8 @@ class NoVerackIdlePeer(LazyPeer):
     # list!
     def on_version(self, message):
         self.version_received = True
-        self.send_message(msg_ping())
-        self.send_message(msg_getaddr())
+        self.send_without_ping(msg_ping())
+        self.send_without_ping(msg_getaddr())
 
 
 class P2PVersionStore(P2PInterface):
@@ -97,7 +97,7 @@ class P2PVersionStore(P2PInterface):
         self.version_received = msg
 
 
-class P2PLeakTest(BitcoinIIITestFramework):
+class P2PLeakTest(BitcoinTestFramework):
     def set_test_params(self):
         self.num_nodes = 1
         self.extra_args = [[f"-peertimeout={PEER_TIMEOUT}"]]
@@ -121,7 +121,7 @@ class P2PLeakTest(BitcoinIIITestFramework):
         # Pre-wtxidRelay peer that sends a version but not a verack and does not support feature negotiation
         # messages which start at nVersion == 70016
         pre_wtxidrelay_peer = self.nodes[0].add_p2p_connection(NoVerackIdlePeer(), send_version=False, wait_for_verack=False)
-        pre_wtxidrelay_peer.send_message(self.create_old_version(70015))
+        pre_wtxidrelay_peer.send_without_ping(self.create_old_version(70015))
 
         # Wait until the peer gets the verack in response to the version. Though, don't wait for the node to receive the
         # verack, since the peer never sent one
@@ -173,7 +173,7 @@ class P2PLeakTest(BitcoinIIITestFramework):
         self.log.info('Check that old peers are disconnected')
         p2p_old_peer = self.nodes[0].add_p2p_connection(P2PInterface(), send_version=False, wait_for_verack=False)
         with self.nodes[0].assert_debug_log(["using obsolete version 31799, disconnecting peer=5"]):
-            p2p_old_peer.send_message(self.create_old_version(31799))
+            p2p_old_peer.send_without_ping(self.create_old_version(31799))
             p2p_old_peer.wait_for_disconnect()
 
 

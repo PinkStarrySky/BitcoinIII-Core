@@ -11,7 +11,7 @@
 
 [Unit]
 Description=BitcoinIII daemon
-Documentation=https://github.com/bitcoinIII/bitcoinIII/blob/master/doc/init.md
+Documentation=https://github.com/bitcoin/bitcoin/blob/master/doc/init.md
 
 # https://www.freedesktop.org/wiki/Software/systemd/NetworkTarget/
 After=network-online.target
@@ -25,8 +25,7 @@ ExecStart=/usr/bin/bitcoinIIId -pid=/run/bitcoinIIId/bitcoinIIId.pid \
                             -shutdownnotify='systemd-notify --stopping'
 
 # Make sure the config directory is readable by the service user
-PermissionsStartOnly=true
-ExecStartPre=/bin/chgrp bitcoinIII /etc/bitcoinIII
+ExecStartPre=!/bin/chgrp bitcoinIII /etc/bitcoinIII
 
 # Process management
 ####################
@@ -44,7 +43,6 @@ TimeoutStopSec=600
 
 # Run as bitcoinIII:bitcoinIII
 User=bitcoinIII
-Group=bitcoinIII
 
 # /run/bitcoinIIId
 RuntimeDirectory=bitcoinIIId

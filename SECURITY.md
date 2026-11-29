@@ -2,19 +2,16 @@
 
 ## Supported Versions
 
-See our website for versions of BitcoinIII Core that are currently supported with
-security updates: https://bitcoincore.org/en/lifecycle/#schedule
+New BitcoinIII-Core versions are provided as upstream Bitcoin Core versions are released, unless BC3-specific code requires important changes. Node operators should always update to the latest version of BitcoinIII-Core to ensure they benefit from the latest security patches.
 
 ## Reporting a Vulnerability
 
-To report security issues send an email to security@bitcoincore.org (not for support).
+To report security issues, please send an email to bc3dev@proton.me.
 
-The following keys may be used to communicate sensitive information to developers:
+The following key may be used to communicate sensitive information to BC3Dev:
 
 | Name | Fingerprint |
 |------|-------------|
-| Pieter Wuille | 133E AC17 9436 F14A 5CF1  B794 860F EB80 4E66 9320 |
-| Michael Ford | E777 299F C265 DD04 7930  70EB 944D 35F9 AC3D B76A |
-| Ava Chow | 1528 1230 0785 C964 44D3  334D 1756 5732 E08E 5E41 |
+| BC3Dev | 59E9 AF65 0394 E29E 74FF  7473 04BC 38AB BE9F A61D |
 
-You can import a key by running the following command with that individual’s fingerprint: `gpg --keyserver hkps://keys.openpgp.org --recv-keys "<fingerprint>"` Ensure that you put quotes around fingerprints containing spaces.
+You can import a key by running the following command with that individual's fingerprint: `gpg --keyserver hkps://keys.openpgp.org --recv-keys "<fingerprint>"` Ensure that you put quotes around fingerprints containing spaces. BC3Dev's key can also be imported using `gpg --keyserver hkps://keys.openpgp.org --auto-key-locate keyserver --locate-keys bc3dev@proton.me` (but do verify the fingerprint).

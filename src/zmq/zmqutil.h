@@ -1,9 +1,9 @@
-// Copyright (c) 2014-2021 The BitcoinIII Core developers
+// Copyright (c) 2014-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_ZMQ_ZMQUTIL_H
-#define BITCOINIII_ZMQ_ZMQUTIL_H
+#ifndef BITCOIN_ZMQ_ZMQUTIL_H
+#define BITCOIN_ZMQ_ZMQUTIL_H
 
 #include <string>
 
@@ -12,4 +12,4 @@ void zmqError(const std::string& str);
 /** Prefix for unix domain socket addresses (which are local filesystem paths) */
 const std::string ADDR_PREFIX_IPC = "ipc://"; // used by libzmq, example "ipc:///root/path/to/file"
 
-#endif // BITCOINIII_ZMQ_ZMQUTIL_H
+#endif // BITCOIN_ZMQ_ZMQUTIL_H

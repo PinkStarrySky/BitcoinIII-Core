@@ -1,9 +1,9 @@
-// Copyright (c) 2017-2020 The BitcoinIII Core developers
+// Copyright (c) 2017-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_QT_TEST_WALLETTESTS_H
-#define BITCOINIII_QT_TEST_WALLETTESTS_H
+#ifndef BITCOIN_QT_TEST_WALLETTESTS_H
+#define BITCOIN_QT_TEST_WALLETTESTS_H
 
 #include <QObject>
 #include <QTest>
@@ -24,4 +24,4 @@ private Q_SLOTS:
     void walletTests();
 };
 
-#endif // BITCOINIII_QT_TEST_WALLETTESTS_H
+#endif // BITCOIN_QT_TEST_WALLETTESTS_H

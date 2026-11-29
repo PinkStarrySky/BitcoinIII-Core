@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2024 The BitcoinIII Core developers
+# Copyright (c) 2024-present The Bitcoin Core developers
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 """
@@ -8,13 +8,15 @@ Test P2P behaviour during the handshake phase (VERSION, VERACK messages).
 import itertools
 import time
 
-from test_framework.test_framework import BitcoinIIITestFramework
+from test_framework.test_framework import BitcoinTestFramework
+from test_framework.util import assert_not_equal
 from test_framework.messages import (
     NODE_NETWORK,
     NODE_NETWORK_LIMITED,
     NODE_NONE,
     NODE_P2P_V2,
     NODE_WITNESS,
+    msg_verack,
 )
 from test_framework.p2p import P2PInterface
 from test_framework.util import p2p_port
@@ -28,7 +30,7 @@ DESIRABLE_SERVICE_FLAGS_FULL = NODE_NETWORK | NODE_WITNESS
 DESIRABLE_SERVICE_FLAGS_PRUNED = NODE_NETWORK_LIMITED | NODE_WITNESS
 
 
-class P2PHandshakeTest(BitcoinIIITestFramework):
+class P2PHandshakeTest(BitcoinTestFramework):
     def set_test_params(self):
         self.num_nodes = 1
 
@@ -55,7 +57,7 @@ class P2PHandshakeTest(BitcoinIIITestFramework):
             expected_result = "disconnect" if expect_disconnect else "connect"
             self.log.info(f'    - services 0x{services:08x}, type "{conn_type}" [{expected_result}]')
             if expect_disconnect:
-                assert (services & desirable_service_flags) != desirable_service_flags
+                assert_not_equal((services & desirable_service_flags), desirable_service_flags)
                 expected_debug_log = f'does not offer the expected services ' \
                         f'({services:08x} offered, {desirable_service_flags:08x} expected)'
                 with node.assert_debug_log([expected_debug_log]):
@@ -71,6 +73,13 @@ class P2PHandshakeTest(BitcoinIIITestFramework):
 
     def run_test(self):
         node = self.nodes[0]
+
+        self.log.info("Check that redundant verack message is ignored")
+        verack_conn = node.add_p2p_connection(P2PInterface())
+        with node.assert_debug_log(["ignoring redundant verack message"]):
+            verack_conn.send_and_ping(msg_verack())
+        node.disconnect_p2ps()
+
         self.log.info("Check that lacking desired service flags leads to disconnect (non-pruned peers)")
         self.test_desirable_service_flags(node, [NODE_NONE, NODE_NETWORK, NODE_WITNESS],
                                           DESIRABLE_SERVICE_FLAGS_FULL, expect_disconnect=True)

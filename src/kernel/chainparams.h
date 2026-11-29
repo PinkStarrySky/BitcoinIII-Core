@@ -1,10 +1,10 @@
 // Copyright (c) 2009-2010 Satoshi Nakamoto
-// Copyright (c) 2009-2021 The BitcoinIII Core developers
+// Copyright (c) 2009-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_KERNEL_CHAINPARAMS_H
-#define BITCOINIII_KERNEL_CHAINPARAMS_H
+#ifndef BITCOIN_KERNEL_CHAINPARAMS_H
+#define BITCOIN_KERNEL_CHAINPARAMS_H
 
 #include <consensus/params.h>
 #include <kernel/messagestartchars.h>
@@ -14,25 +14,22 @@
 #include <util/hash_type.h>
 #include <util/vector.h>
 
+#include <cstddef>
 #include <cstdint>
-#include <iterator>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
-#include <utility>
 #include <vector>
 
-typedef std::map<int, uint256> MapCheckpoints;
+using MapCheckpoints = std::map<int, uint256>;
 
 struct CCheckpointData {
     MapCheckpoints mapCheckpoints;
 
-    int GetHeight() const {
-        const auto& final_checkpoint = mapCheckpoints.rbegin();
-        return final_checkpoint->first /* height */;
-    }
+    // Networks without checkpoints (including signet) have no checkpoint floor.
+    int GetHeight() const { return mapCheckpoints.empty() ? 0 : mapCheckpoints.rbegin()->first; }
 };
 
 struct AssumeutxoHash : public BaseHash<uint256> {
@@ -73,9 +70,18 @@ struct ChainTxData {
     double dTxRate;   //!< estimated number of transactions per second after that timestamp
 };
 
+//! Configuration for headers sync memory usage.
+struct HeadersSyncParams {
+    //! Distance in blocks between header commitments.
+    size_t commitment_period{0};
+    //! Minimum number of validated headers to accumulate in the redownload
+    //! buffer before feeding them into the permanent block index.
+    size_t redownload_buffer_size{0};
+};
+
 /**
  * CChainParams defines various tweakable parameters of a given instance of the
- * BitcoinIII system.
+ * Bitcoin system.
  */
 class CChainParams
 {
@@ -118,7 +124,7 @@ public:
     const std::vector<unsigned char>& Base58Prefix(Base58Type type) const { return base58Prefixes[type]; }
     const std::string& Bech32HRP() const { return bech32_hrp; }
     const std::vector<uint8_t>& FixedSeeds() const { return vFixedSeeds; }
-    const CCheckpointData& Checkpoints() const { return checkpointData; }
+    const HeadersSyncParams& HeadersSync() const { return m_headers_sync_params; }
 
     std::optional<AssumeutxoData> AssumeutxoForHeight(int height) const
     {
@@ -130,6 +136,7 @@ public:
     }
 
     const ChainTxData& TxData() const { return chainTxData; }
+    const CCheckpointData& Checkpoints() const { return checkpointData; }
 
     /**
      * SigNetOptions holds configurations for creating a signet CChainParams.
@@ -155,6 +162,11 @@ public:
         std::unordered_map<Consensus::DeploymentPos, VersionBitsParameters> version_bits_parameters{};
         std::unordered_map<Consensus::BuriedDeployment, int> activation_heights{};
         bool fastprune{false};
+        bool easy_mining{false};
+        bool bc3_retarget_test{false}; // Compatibility alias for bc3_asert_test.
+        bool bc3_asert_test{false};
+        std::optional<int> bc3_height{};
+        std::optional<int> sha3_height{};
         bool enforce_bip94{false};
     };
 
@@ -184,8 +196,9 @@ protected:
     CCheckpointData checkpointData;
     std::vector<AssumeutxoData> m_assumeutxo_data;
     ChainTxData chainTxData;
+    HeadersSyncParams m_headers_sync_params;
 };
 
 std::optional<ChainType> GetNetworkForMagic(const MessageStartChars& pchMessageStart);
 
-#endif // BITCOINIII_KERNEL_CHAINPARAMS_H
+#endif // BITCOIN_KERNEL_CHAINPARAMS_H

@@ -1,13 +1,13 @@
-BitcoinIII Core version 28.1 is now available from:
+Bitcoin Core version 28.1 is now available from:
 
-  <https://bitcoincore.org/bin/bitcoinIII-core-28.1>
+  <https://bitcoincore.org/bin/bitcoin-core-28.1>
 
 This release includes new features, various bug fixes and performance
 improvements, as well as updated translations.
 
 Please report bugs using the issue tracker at GitHub:
 
-  <https://github.com/bitcoinIII/bitcoinIII/issues>
+  <https://github.com/bitcoin/bitcoin/issues>
 
 To receive security and update notifications, please subscribe to:
 
@@ -18,27 +18,27 @@ How to Upgrade
 
 If you are running an older version, shut it down. Wait until it has completely
 shut down (which might take a few minutes in some cases), then run the
-installer (on Windows) or just copy over `/Applications/BitcoinIII-Qt` (on macOS)
-or `bitcoinIIId`/`bitcoinIII-qt` (on Linux).
+installer (on Windows) or just copy over `/Applications/Bitcoin-Qt` (on macOS)
+or `bitcoind`/`bitcoin-qt` (on Linux).
 
-Upgrading directly from a version of BitcoinIII Core that has reached its EOL is
+Upgrading directly from a version of Bitcoin Core that has reached its EOL is
 possible, but it might take some time if the data directory needs to be migrated. Old
-wallet versions of BitcoinIII Core are generally supported.
+wallet versions of Bitcoin Core are generally supported.
 
-Running BitcoinIII Core binaries on macOS requires self signing.
+Running Bitcoin Core binaries on macOS requires self signing.
 ```
-cd /path/to/bitcoinIII-28.x/bin
-xattr -d com.apple.quarantine bitcoinIII-cli bitcoinIII-qt bitcoinIII-tx bitcoinIII-util bitcoinIII-wallet bitcoinIIId test_bitcoinIII
-codesign -s - bitcoinIII-cli bitcoinIII-qt bitcoinIII-tx bitcoinIII-util bitcoinIII-wallet bitcoinIIId test_bitcoinIII
+cd /path/to/bitcoin-28.x/bin
+xattr -d com.apple.quarantine bitcoin-cli bitcoin-qt bitcoin-tx bitcoin-util bitcoin-wallet bitcoind test_bitcoin
+codesign -s - bitcoin-cli bitcoin-qt bitcoin-tx bitcoin-util bitcoin-wallet bitcoind test_bitcoin
 ```
 
 Compatibility
 ==============
 
-BitcoinIII Core is supported and extensively tested on operating systems
-using the Linux Kernel 3.17+, macOS 11.0+, and Windows 7 and newer. BitcoinIII
+Bitcoin Core is supported and extensively tested on operating systems
+using the Linux Kernel 3.17+, macOS 11.0+, and Windows 7 and newer. Bitcoin
 Core should also work on most other UNIX-like systems but is not as
-frequently tested on them. It is not recommended to use BitcoinIII Core on
+frequently tested on them. It is not recommended to use Bitcoin Core on
 unsupported systems.
 
 Notable changes
@@ -54,10 +54,10 @@ Notable changes
   Note that a `HiddenServicePort` manually configured in `torrc` may need adjustment if used in
   connection with the `-port` option.
   For example, if you are using `-port=5555` with a non-standard value and not using `-bind=...=onion`,
-  previously BitcoinIII Core would listen for incoming Tor connections on `127.0.0.1:8334`.
+  previously Bitcoin Core would listen for incoming Tor connections on `127.0.0.1:8334`.
   Now it would listen on `127.0.0.1:5556` (`-port` plus one). If you configured the hidden service manually
   in torrc now you have to change it from `HiddenServicePort 8333 127.0.0.1:8334` to `HiddenServicePort 8333
-  127.0.0.1:5556`, or configure bitcoinIIId with `-bind=127.0.0.1:8334=onion` to get the previous behavior.
+  127.0.0.1:5556`, or configure bitcoind with `-bind=127.0.0.1:8334=onion` to get the previous behavior.
   (#31223)
 - #30568 addrman: change internal id counting to int64_t
 
@@ -104,4 +104,4 @@ Thanks to everyone who directly contributed to this release:
 - Sebastian Falbesoner
 
 As well as to everyone that helped with translations on
-[Transifex](https://www.transifex.com/bitcoinIII/bitcoinIII/).
+[Transifex](https://www.transifex.com/bitcoin/bitcoin/).

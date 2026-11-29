@@ -1,13 +1,10 @@
 #!/usr/bin/env python3
-# Copyright (c) 2014-2024 The BitcoinIII Core developers
+# Copyright (c) 2014-present The Bitcoin Core developers
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 """Tests for orphan related RPCs."""
 
-import time
-
 from test_framework.mempool_util import (
-    ORPHAN_TX_EXPIRE_TIME,
     tx_in_orphanage,
 )
 from test_framework.messages import (
@@ -19,13 +16,14 @@ from test_framework.messages import (
 from test_framework.p2p import P2PInterface
 from test_framework.util import (
     assert_equal,
+    assert_not_equal,
     assert_raises_rpc_error,
 )
-from test_framework.test_framework import BitcoinIIITestFramework
+from test_framework.test_framework import BitcoinTestFramework
 from test_framework.wallet import MiniWallet
 
 
-class OrphanRPCsTest(BitcoinIIITestFramework):
+class OrphanRPCsTest(BitcoinTestFramework):
     def set_test_params(self):
         self.num_nodes = 1
 
@@ -100,8 +98,6 @@ class OrphanRPCsTest(BitcoinIIITestFramework):
         tx_child_2 = self.wallet.create_self_transfer(utxo_to_spend=tx_parent_2["new_utxo"])
         peer_1 = node.add_p2p_connection(P2PInterface())
         peer_2 = node.add_p2p_connection(P2PInterface())
-        entry_time = int(time.time())
-        node.setmocktime(entry_time)
         peer_1.send_and_ping(msg_tx(tx_child_1["tx"]))
         peer_2.send_and_ping(msg_tx(tx_child_2["tx"]))
 
@@ -110,7 +106,7 @@ class OrphanRPCsTest(BitcoinIIITestFramework):
         assert tx_in_orphanage(node, tx_child_2["tx"])
 
         self.log.info("Check that orphan 1 and 2 were from different peers")
-        assert orphanage[0]["from"][0] != orphanage[1]["from"][0]
+        assert_not_equal(orphanage[0]["from"][0], orphanage[1]["from"][0])
         peer_ids = [orphanage[0]["from"][0], orphanage[1]["from"][0]]
 
         self.log.info("Unorphan child 2")
@@ -127,9 +123,6 @@ class OrphanRPCsTest(BitcoinIIITestFramework):
         assert_equal(len(node.getorphantxs()), 1)
         orphan_1 = orphanage[0]
         self.orphan_details_match(orphan_1, tx_child_1, verbosity=1)
-        self.log.info("Checking orphan entry/expiration times")
-        assert_equal(orphan_1["entry"], entry_time)
-        assert_equal(orphan_1["expiration"], entry_time + ORPHAN_TX_EXPIRE_TIME)
 
         self.log.info("Checking orphan details (verbosity 2)")
         orphanage = node.getorphantxs(verbosity=2)

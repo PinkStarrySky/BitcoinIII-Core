@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2022 The BitcoinIII Core developers
+# Copyright (c) 2022-present The Bitcoin Core developers
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 """
@@ -30,7 +30,7 @@ from test_framework.messages import (
 from test_framework.p2p import (
     P2PInterface,
 )
-from test_framework.test_framework import BitcoinIIITestFramework
+from test_framework.test_framework import BitcoinTestFramework
 from test_framework.wallet import MiniWallet
 
 class P2PTxSpy(P2PInterface):
@@ -39,7 +39,7 @@ class P2PTxSpy(P2PInterface):
         self.all_invs = []
 
     def on_version(self, message):
-        self.send_message(msg_wtxidrelay())
+        self.send_without_ping(msg_wtxidrelay())
 
     def on_inv(self, message):
         self.all_invs += message.inv
@@ -47,7 +47,7 @@ class P2PTxSpy(P2PInterface):
     def wait_for_inv_match(self, expected_inv):
         self.wait_until(lambda: len(self.all_invs) == 1 and self.all_invs[0] == expected_inv)
 
-class TxPrivacyTest(BitcoinIIITestFramework):
+class TxPrivacyTest(BitcoinTestFramework):
     def set_test_params(self):
         self.num_nodes = 1
 
@@ -71,7 +71,7 @@ class TxPrivacyTest(BitcoinIIITestFramework):
 
         # Spy should only get an inv for the second transaction as the first
         # one was received pre-verack with the spy
-        spy.wait_for_inv_match(CInv(MSG_WTX, tx2.calc_sha256(True)))
+        spy.wait_for_inv_match(CInv(MSG_WTX, tx2.wtxid_int))
 
 if __name__ == '__main__':
     TxPrivacyTest(__file__).main()

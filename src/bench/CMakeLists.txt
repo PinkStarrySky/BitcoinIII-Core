@@ -1,9 +1,9 @@
-# Copyright (c) 2023-present The BitcoinIII Core developers
+# Copyright (c) 2023-present The Bitcoin Core developers
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or https://opensource.org/license/mit/.
 
-add_executable(bench_bitcoinIII
-  bench_bitcoinIII.cpp
+add_executable(bench_bitcoin
+  bench_bitcoin.cpp
   bench.cpp
   nanobench.cpp
 # Benchmarks:
@@ -12,12 +12,14 @@ add_executable(bench_bitcoinIII
   bech32.cpp
   bip324_ecdh.cpp
   block_assemble.cpp
+  blockencodings.cpp
   ccoins_caching.cpp
   chacha20.cpp
   checkblock.cpp
   checkblockindex.cpp
   checkqueue.cpp
   cluster_linearize.cpp
+  connectblock.cpp
   crypto_hash.cpp
   descriptors.cpp
   disconnected_transactions.cpp
@@ -34,6 +36,7 @@ add_executable(bench_bitcoinIII
   mempool_eviction.cpp
   mempool_stress.cpp
   merkle_root.cpp
+  obfuscation.cpp
   parse_hex.cpp
   peer_eviction.cpp
   poly1305.cpp
@@ -47,25 +50,28 @@ add_executable(bench_bitcoinIII
   sign_transaction.cpp
   streams_findbyte.cpp
   strencodings.cpp
+  txgraph.cpp
+  txorphanage.cpp
   util_time.cpp
   verify_script.cpp
-  xor.cpp
 )
 
+add_windows_application_manifest(bench_bitcoin)
+
 include(TargetDataSources)
-target_raw_data_sources(bench_bitcoinIII NAMESPACE benchmark::data
+target_raw_data_sources(bench_bitcoin NAMESPACE benchmark::data
   data/block413567.raw
 )
 
-target_link_libraries(bench_bitcoinIII
+target_link_libraries(bench_bitcoin
   core_interface
   test_util
-  bitcoinIII_node
+  bitcoin_node
   Boost::headers
 )
 
 if(ENABLE_WALLET)
-  target_sources(bench_bitcoinIII
+  target_sources(bench_bitcoin
     PRIVATE
       coin_selection.cpp
       wallet_balance.cpp
@@ -75,11 +81,11 @@ if(ENABLE_WALLET)
       wallet_ismine.cpp
       wallet_migration.cpp
   )
-  target_link_libraries(bench_bitcoinIII bitcoinIII_wallet)
+  target_link_libraries(bench_bitcoin bitcoin_wallet)
 endif()
 
-add_test(NAME bench_sanity_check_high_priority
-  COMMAND bench_bitcoinIII -sanity-check -priority-level=high
-)
+install_binary_component(bench_bitcoin INTERNAL)
 
-install_binary_component(bench_bitcoinIII)
+# Compare exactly the node's SHA3-256t and BC3Hash implementations.
+add_executable(bc3_calibrate bc3_calibrate.cpp)
+target_link_libraries(bc3_calibrate core_interface bitcoin_crypto bitcoin_bc3)

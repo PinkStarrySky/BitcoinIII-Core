@@ -1,14 +1,17 @@
-// Copyright (c) 2017-2021 The BitcoinIII Core developers
+// Copyright (c) 2017-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_CRYPTO_MUHASH_H
-#define BITCOINIII_CRYPTO_MUHASH_H
+#ifndef BITCOIN_CRYPTO_MUHASH_H
+#define BITCOIN_CRYPTO_MUHASH_H
 
 #include <serialize.h>
-#include <uint256.h>
 
-#include <stdint.h>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+
+class uint256;
 
 class Num3072
 {
@@ -94,7 +97,7 @@ public:
  * is intended to represent a set of elements.
  *
  * See also https://cseweb.ucsd.edu/~mihir/papers/inchash.pdf and
- * https://lists.linuxfoundation.org/pipermail/bitcoinIII-dev/2017-May/014337.html.
+ * https://lists.linuxfoundation.org/pipermail/bitcoin-dev/2017-May/014337.html.
  */
 class MuHash3072
 {
@@ -102,20 +105,20 @@ private:
     Num3072 m_numerator;
     Num3072 m_denominator;
 
-    Num3072 ToNum3072(Span<const unsigned char> in);
+    Num3072 ToNum3072(std::span<const unsigned char> in);
 
 public:
     /* The empty set. */
     MuHash3072() noexcept = default;
 
     /* A singleton with variable sized data in it. */
-    explicit MuHash3072(Span<const unsigned char> in) noexcept;
+    explicit MuHash3072(std::span<const unsigned char> in) noexcept;
 
     /* Insert a single piece of data into the set. */
-    MuHash3072& Insert(Span<const unsigned char> in) noexcept;
+    MuHash3072& Insert(std::span<const unsigned char> in) noexcept;
 
     /* Remove a single piece of data from the set. */
-    MuHash3072& Remove(Span<const unsigned char> in) noexcept;
+    MuHash3072& Remove(std::span<const unsigned char> in) noexcept;
 
     /* Multiply (resulting in a hash for the union of the sets) */
     MuHash3072& operator*=(const MuHash3072& mul) noexcept;
@@ -133,4 +136,4 @@ public:
     }
 };
 
-#endif // BITCOINIII_CRYPTO_MUHASH_H
+#endif // BITCOIN_CRYPTO_MUHASH_H

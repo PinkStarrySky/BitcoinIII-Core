@@ -1,12 +1,12 @@
-// Copyright (c) 2011-2020 The BitcoinIII Core developers
+// Copyright (c) 2011-present The Bitcoin Core developers
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
-#ifndef BITCOINIII_QT_PAYMENTSERVER_H
-#define BITCOINIII_QT_PAYMENTSERVER_H
+#ifndef BITCOIN_QT_PAYMENTSERVER_H
+#define BITCOIN_QT_PAYMENTSERVER_H
 
 // This class handles payment requests from clicking on
-// bitcoinIII: URIs
+// bitcoin: URIs
 //
 // This is somewhat tricky, because we have to deal with
 // the situation where the user clicks on a link during
@@ -50,7 +50,7 @@ class QLocalServer;
 class QUrl;
 QT_END_NAMESPACE
 
-extern const QString BITCOINIII_IPC_PREFIX;
+extern const QString BITCOIN_IPC_PREFIX;
 
 class PaymentServer : public QObject
 {
@@ -104,4 +104,4 @@ private:
     OptionsModel* optionsModel{nullptr};
 };
 
-#endif // BITCOINIII_QT_PAYMENTSERVER_H
+#endif // BITCOIN_QT_PAYMENTSERVER_H

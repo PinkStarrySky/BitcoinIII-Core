@@ -19,18 +19,18 @@ fi
 RETVAL=0
 
 prog=bitcoinIIId
-# you can override the lockfile via BITCOINIIID_LOCKFILE in /etc/sysconfig/bitcoinIIId
-lockfile=${BITCOINIIID_LOCKFILE-/var/lock/subsys/bitcoinIIId}
+# you can override the lockfile via BITCOIND_LOCKFILE in /etc/sysconfig/bitcoinIIId
+lockfile=${BITCOIND_LOCKFILE-/var/lock/subsys/bitcoinIIId}
 
-# bitcoinIIId defaults to /usr/bin/bitcoinIIId, override with BITCOINIIID_BIN
-bitcoinIIId=${BITCOINIIID_BIN-/usr/bin/bitcoinIIId}
+# bitcoinIIId defaults to /usr/bin/bitcoinIIId, override with BITCOIND_BIN
+bitcoinIIId=${BITCOIND_BIN-/usr/bin/bitcoinIIId}
 
-# bitcoinIIId opts default to -disablewallet, override with BITCOINIIID_OPTS
-bitcoinIIId_opts=${BITCOINIIID_OPTS--disablewallet}
+# bitcoinIIId opts default to -disablewallet, override with BITCOIND_OPTS
+bitcoind_opts=${BITCOIND_OPTS--disablewallet}
 
 start() {
     echo -n $"Starting $prog: "
-    daemon $DAEMONOPTS $bitcoinIIId $bitcoinIIId_opts
+    daemon $DAEMONOPTS $bitcoinIIId $bitcoind_opts
     RETVAL=$?
     echo
     [ $RETVAL -eq 0 ] && touch $lockfile
